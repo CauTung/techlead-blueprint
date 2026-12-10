@@ -1,0 +1,38 @@
+{
+  "title": "[PROJECT] Shopify Blueprint (Profile B Preset Sample)",
+  "lang": "vi",
+  "tocTitle": "Mục Lục (Contents)",
+  "brandHeader": "CLIENT BRAND × ENGINEERING ARCHITECTURE",
+  "coverTitle": "Shopify Phase 2<br>Technical Blueprint",
+  "coverSubtitle": "Ví dụ cấu hình Client Blueprint PDF dành riêng cho dự án Profile B · Shopify Horizon Theme",
+  "runningHeaderLeft": "CLIENT BRAND · SHOPIFY BLUEPRINT",
+  "runningHeaderRight": "SHOPIFY HORIZON · INTEGRATION-BRANCH",
+  "runningFooterLeft": "Confidential · Prepared by Engineering Team",
+  "coverFooterLeft": "Prepared by Engineering & Architecture Team",
+  "coverFooterRight": "Profile B Shopify Preset · A4 Print Edition",
+  "accentColor": "#8A493B",
+  "inkColor": "#111113",
+  "outputPdf": "PROJECT-Shopify-Blueprint.pdf",
+  "coverMeta": [
+    ["Storefront", "`store.myshopify.com`"],
+    ["Base Theme", "Shopify Horizon (`commit`) · Branch `<prefix>-phase2`"],
+    ["Figma Source", "`Figma File Name` (`FILE_KEY`)"],
+    ["Commercial Baseline", "Proposal v1.0 · BID / SOW"],
+    ["Document Version", "v1.0.0 · YYYY-MM-DD"],
+    ["Status", "`WITH CLIENT` `WITH TEAM`"]
+  ],
+  "chapters": [
+    { "file": "00-shopify-blueprint.md", "id": "ch-00", "level": 0 },
+    { "file": "01-project-overview.md", "id": "ch-01", "level": 0 },
+    { "file": "02-supporting-documents.md", "id": "ch-02", "level": 0 },
+    { "file": "03-theme.md", "id": "ch-03", "level": 0 },
+    { "file": "03.01.01-section-example.md", "id": "030101", "level": 1 },
+    { "file": "04-product-data-architecture.md", "id": "ch-04", "level": 0 },
+    { "file": "05-apps-sales-channels.md", "id": "ch-05", "level": 0 },
+    { "file": "06-regional-pricing-markets-payments.md", "id": "ch-06", "level": 0 },
+    { "file": "07-data-migration-redirects.md", "id": "ch-07", "level": 0 },
+    { "file": "08-seo-privacy-cutover.md", "id": "ch-08", "level": 0 },
+    { "file": "09-open-items.md", "id": "ch-09", "level": 0 },
+    { "file": "10-future-phases.md", "id": "ch-10", "level": 0 }
+  ]
+}

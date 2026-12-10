@@ -1,0 +1,38 @@
+{
+  "title": "[PROJECT] Technical & Solution Blueprint",
+  "lang": "<en | vi>",
+  "tocTitle": "<Table of Contents / Mục Lục>",
+  "brandHeader": "CLIENT BRAND × ENGINEERING ARCHITECTURE",
+  "coverTitle": "System & Solution<br>Technical Blueprint",
+  "coverSubtitle": "Bản Đặc Tả Kiến Trúc Tổng Thể, Giao Diện / Màn Hình, Mô Hình Dữ Liệu, Hợp Đồng API & Quy Trình Vận Hành",
+  "runningHeaderLeft": "CLIENT BRAND · TECHNICAL BLUEPRINT",
+  "runningHeaderRight": "VERSION 1.0 · <TECH_STACK>",
+  "runningFooterLeft": "Confidential · Prepared by Engineering & Architecture Team",
+  "coverFooterLeft": "Prepared by Technical Architecture & Delivery Team",
+  "coverFooterRight": "Client Sign-Off & Delivery Blueprint · A4 Print Edition",
+  "accentColor": "#2563EB",
+  "inkColor": "#111113",
+  "outputPdf": "PROJECT-Technical-Blueprint.pdf",
+  "coverMeta": [
+    ["Project / Product", "`<Project Name>` · `<Domain / Environment>`"],
+    ["System Archetype", "`Profile A (Full-Stack)` hoặc `Profile B (In-Place Rebuild / Migration)` · `<Tech Stack>`"],
+    ["Project Leadership", "`<Project Lead Name> (Project Lead)` · `<PM Name> (PM)` · `<PM Tool: ClickUp/Jira>`"],
+    ["Design Source", "`<Approved UI Design Source — Figma / Mockup / Prototype>` (`<REF_ID>` — ưu tiên bản đã duyệt)"],
+    ["Commercial Baseline", "`<Proposal / SOW / BID Ref>`"],
+    ["Document Version", "`v1.0.0` (Client Sign-Off & Delivery Blueprint) · `YYYY-MM-DD`"],
+    ["Status", "`WITH CLIENT` `WITH TEAM`"]
+  ],
+  "chapters": [
+    { "file": "00-blueprint-overview.md", "id": "ch-00", "level": 0 },
+    { "file": "01-project-overview.md", "id": "ch-01", "level": 0 },
+    { "file": "02-supporting-documents.md", "id": "ch-02", "level": 0 },
+    { "file": "03-architecture-and-design.md", "id": "ch-03", "level": 0 },
+    { "file": "03.01.01-module-or-screen-example.md", "id": "030101", "level": 1 },
+    { "file": "04-data-and-api-contracts.md", "id": "ch-04", "level": 0 },
+    { "file": "05-integrations-and-channels.md", "id": "ch-05", "level": 0 },
+    { "file": "06-security-privacy-and-operations.md", "id": "ch-06", "level": 0 },
+    { "file": "07-data-migration-and-cutover.md", "id": "ch-07", "level": 0 },
+    { "file": "08-open-items.md", "id": "ch-08", "level": 0 },
+    { "file": "09-future-phases.md", "id": "ch-09", "level": 0 }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "brand": "<Brand Name>",
+  "platform": "<custom-fullstack | shopify | bigcommerce | woocommerce | headless-cms>",
+  "prefix": "<short-lowercase-prefix>",
+  "codePrefix": "<valid-identifier-prefix>",
+  "environment": {
+    "liveUrl": "https://www.example.com",
+    "stagingUrl": "https://staging.example.com",
+    "deployBranch": "<integration-branch>",
+    "baseCurrency": "<ISO-4217>",
+    "locale": "<en-AU | en-US | vi-VN | ...>",
+    "devPort": 3000
+  },
+  "pmTracker": {
+    "tool": "<clickup | jira | teamwork>",
+    "ticketPrefix": "<PREFIX>"
+  },
+  "budget": {
+    "devHours": 0,
+    "devCapPct": 80,
+    "capWaiverReason": ""
+  },
+  "platformAdapter": {}
+}

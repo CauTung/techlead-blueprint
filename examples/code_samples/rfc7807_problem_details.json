@@ -1,0 +1,41 @@
+{
+  "concurrency_conflict_409": {
+    "type": "https://api.domain.com/errors/RESOURCE_LOCKED",
+    "title": "Tài nguyên đang được xử lý",
+    "status": 409,
+    "detail": "Tài nguyên hiện đang được một phiên giao dịch khác xử lý. Vui lòng thử lại sau giây lát.",
+    "instance": "/v1/resources/123/mutate",
+    "code": "ERR_RESOURCE_LOCKED",
+    "timestamp": "2026-10-31T06:00:00Z",
+    "invalid_params": []
+  },
+  "validation_error_422": {
+    "type": "https://api.domain.com/errors/VALIDATION_FAILED",
+    "title": "Dữ liệu gửi lên không hợp lệ",
+    "status": 422,
+    "detail": "Có 2 trường dữ liệu không vượt qua quy tắc kiểm tra tính hợp lệ.",
+    "instance": "/v1/users/register",
+    "code": "ERR_VALIDATION_FAILED",
+    "timestamp": "2026-10-31T06:00:00Z",
+    "invalid_params": [
+      {
+        "field": "phone_number",
+        "reason": "Số điện thoại không đúng định dạng di động Việt Nam"
+      },
+      {
+        "field": "email",
+        "reason": "Email đã được đăng ký trong hệ thống"
+      }
+    ]
+  },
+  "third_party_gateway_503": {
+    "type": "https://api.domain.com/errors/THIRD_PARTY_UNAVAILABLE",
+    "title": "Dịch vụ liên kết tạm thời gián đoạn",
+    "status": 503,
+    "detail": "Cổng dịch vụ đối tác tạm thời không phản hồi. Hệ thống đang tự động kích hoạt tiến trình thử lại.",
+    "instance": "/v1/external-sync",
+    "code": "ERR_THIRD_PARTY_TIMEOUT",
+    "timestamp": "2026-10-31T06:00:00Z",
+    "invalid_params": []
+  }
+}

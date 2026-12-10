@@ -1,0 +1,39 @@
+{
+  "brand": "<Brand Name>",
+  "platform": "shopify",
+  "prefix": "<short-lowercase-prefix>",
+  "codePrefix": "<valid-identifier-prefix>",
+  "environment": {
+    "liveUrl": "https://www.example.com",
+    "stagingUrl": "https://<store-handle>.myshopify.com/?preview_theme_id=<staging-id>",
+    "deployBranch": "<integration-branch>",
+    "baseCurrency": "<ISO-4217>",
+    "locale": "<en-AU | en-US | vi-VN | ...>",
+    "devPort": 9292
+  },
+  "pmTracker": {
+    "tool": "<clickup | jira | teamwork>",
+    "ticketPrefix": "<PREFIX>"
+  },
+  "budget": {
+    "devHours": 0,
+    "devCapPct": 80,
+    "capWaiverReason": ""
+  },
+  "platformAdapter": {
+    "shopify": {
+      "storeDomain": "<store-handle>.myshopify.com",
+      "plan": "<Basic | Grow | Advanced | Plus>",
+      "shopifyPaymentsEnabled": false,
+      "markets": ["<Primary Market>", "<Secondary Market>"],
+      "baseTheme": "Shopify Horizon",
+      "vendorCommit": "<upstream-horizon-commit-sha>",
+      "githubConnected": true,
+      "liveThemeId": "<numeric-live-theme-id>",
+      "stagingThemeId": "<numeric-unpublished-theme-id>",
+      "cliVersionPin": "<e.g. 3.x.y>",
+      "testProductTag": "<prefix>-test",
+      "horizonVendorDeltaPath": "docs/HORIZON-VENDOR-DELTA.md"
+    }
+  }
+}

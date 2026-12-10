@@ -1,0 +1,42 @@
+{
+  "title": "[PROJECT] Shopify Enterprise Hybrid Blueprint (Profile C Sample)",
+  "lang": "en",
+  "tocTitle": "Contents",
+  "brandHeader": "CLIENT BRAND × ENTERPRISE SHOPIFY ARCHITECTURE",
+  "coverTitle": "Shopify Plus Hybrid<br>Technical Blueprint",
+  "coverSubtitle": "Enterprise Architecture Specification covering Storefront Theme, Product Data, Multi-Location Inventory, Custom Apps & ERP/3PL Middleware",
+  "runningHeaderLeft": "CLIENT BRAND · ENTERPRISE SHOPIFY BLUEPRINT",
+  "runningHeaderRight": "PROFILE C HYBRID · 3-LEVEL TOC",
+  "runningFooterLeft": "Confidential · Prepared by Engineering & Architecture Team",
+  "coverFooterLeft": "Prepared by Architecture & Delivery Team",
+  "coverFooterRight": "Profile C Hybrid Preset · A4 Print Edition",
+  "accentColor": "#8A493B",
+  "inkColor": "#111113",
+  "outputPdf": "PROJECT-Enterprise-Shopify-Blueprint.pdf",
+  "coverMeta": [
+    ["Storefront", "`store.myshopify.com` (Shopify Plus)"],
+    ["Archetype", "`Profile C` (Horizon Theme + Custom Apps + Middleware)"],
+    ["Design Source", "`Figma File` (`FILE_KEY` — PROTOTYPE & DESIGN)"],
+    ["Integrations", "ERP / POS · 3PL Warehouse · Custom Stitching App"],
+    ["Document Version", "v1.0.0 · YYYY-MM-DD"],
+    ["Status", "`WITH CLIENT` `WITH TEAM`"]
+  ],
+  "chapters": [
+    { "file": "00-shopify-blueprint.md", "id": "ch-00", "level": 0 },
+    { "file": "01-project-overview.md", "id": "ch-01", "level": 0 },
+    { "file": "02-supporting-documents.md", "id": "ch-02", "level": 0 },
+    { "file": "03-theme.md", "id": "ch-03", "level": 0 },
+    { "file": "03.01.01-section-example.md", "id": "030101", "level": 1 },
+    { "file": "04-product-data-architecture.md", "id": "ch-04", "level": 0 },
+    { "file": "05-apps-sales-channels.md", "id": "ch-05", "level": 0 },
+    { "file": "06-data-migration.md", "id": "ch-06", "level": 0 },
+    { "file": "07-inventory-fulfilment-logic.md", "id": "ch-07", "level": 0 },
+    { "file": "07.01-click-collect-logic.md", "id": "0701", "level": 1 },
+    { "file": "08-custom-applications-integrations.md", "id": "ch-08", "level": 0 },
+    { "file": "08.01-erp-3pl-middleware-layer.md", "id": "0801", "level": 1 },
+    { "file": "08.01.01-middleware-development-brief.md", "id": "080101", "level": 2 },
+    { "file": "08.02-custom-app-functionality.md", "id": "0802", "level": 1 },
+    { "file": "09-open-items.md", "id": "ch-09", "level": 0 },
+    { "file": "10-future-phases.md", "id": "ch-10", "level": 0 }
+  ]
+}

@@ -1,0 +1,740 @@
+#!/usr/bin/env python3
+"""
+Stage 4 Dev Backlog Verification Gate for /techlead-blueprint.
+Verifies:
+  1. Every task row in backlog.md links to an existing task .md file (0 broken links).
+  2. BE / FE hours in backlog.md match the Effort header inside each task file 1-to-1.
+  3. Individual task effort stays within profile-aware [min-task-h, max-task-h]
+     (Profile A: 4-16h, Profile B: 3-10h, Profile C: 3-16h).
+  4. Total Dev allocated effort does not exceed project-configured budget.devCapPct (project.json)
+     or --max-cap-pct (fallback default 80%%) of --dev-budget / budget.devHours; raising --max-cap-pct
+     above project.json's configured budget.devCapPct requires --cap-waiver-reason.
+  5. Every task includes Acceptance Criteria (EARS) and Verification (V-01 & V-02) sections,
+     and tasks touching frontend/UI files in Scope must allocate FE > 0h.
+  6. Readiness sanity: tasks marked READY cannot declare a blocking/WITH CLIENT OI-NN dependency.
+  7. Optional (--check-hygiene): Blocks local machine paths (file:///, /var/www/html, /home/...) and forbidden terms.
+  8. Optional (--check-sync): Verifies blueprint PNG links and bidirectional OI-NN statuses (Tier 1 & Tier 2-3).
+  9. Optional (--check-consistency): Cross-checks active Spec IDs (F-xx, BR-xx, SCR-xx) against downstream docs,
+     verifies Hub SQL DDL tables/columns match task Micro-DDL, and verifies custom JS namespace methods.
+"""
+import argparse
+import json
+import pathlib
+import re
+import sys
+
+
+ROW_RE = re.compile(
+    r'\|\s*\*\*`?([A-Z0-9_-]+)`?\*\*\s*\|[^|]+\|[^|]+\|[^|]+\|\s*`(\d+(?:\.\d+)?)h\s*/\s*(\d+(?:\.\d+)?)h`\s*\|[^|]+\|[^|]+\|[^|]+\|\s*\[[^\]]+\]\((?:file://)?([^)]+)\)\s*\|'
+)
+EFFORT_RE = re.compile(
+    r'\*\*Effort:\*\*\s*BE\s*`?(\d+(?:\.\d+)?)h`?,\s*FE\s*`?(\d+(?:\.\d+)?)h`?'
+)
+READINESS_RE = re.compile(r'\*\*Readiness:\*\*\s*`?([A-Z0-9_-]+)`?')
+LOCAL_LEAK_RE = re.compile(r'(file:///|/var/www/html|/home/[A-Za-z0-9._-]+/|/Users/[A-Za-z0-9._-]+/|[A-Za-z]:\\Users\\)')
+IMG_LINK_RE = re.compile(r'!\[[^\]]*\]\((images/[^)]+)\)')
+OI_CODE_RE = re.compile(r'\bOI-\d+\b')
+SQL_FENCE_RE = re.compile(r'```(?:sql|postgres|postgresql|mysql)\b(.*?)```', re.IGNORECASE | re.DOTALL)
+JS_FENCE_RE = re.compile(r'```(?:js|javascript|ts|typescript)\b(.*?)```', re.IGNORECASE | re.DOTALL)
+CREATE_TABLE_RE = re.compile(
+    r'\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:["`]?[A-Za-z_][A-Za-z0-9_]*["`]?\.)?["`]?([A-Za-z_][A-Za-z0-9_]*)["`]?\s*\(',
+    re.IGNORECASE,
+)
+SPEC_ID_DEF_RE = re.compile(
+    r'^(?:\|\s*[*`]*|\#{2,4}\s+[*`]*|[-*]\s+[*`]*)((?:F|SCR)-\d{2,}|BR-(?:[A-Z0-9]+-)?\d{2,})\b'
+)
+UI_SCOPE_RE = re.compile(
+    r'\|\s*(?:Create|Modify)(?:\s*\*?\([^)]*\)\*?)?\s*\|\s*`?([^|\n`]+\.(?:liquid|tsx|jsx|vue|svelte|css|scss|sass|less|html|htm|astro|blade\.php|erb|twig)|(?:assets|src|components|pages|app|frontend|web|views)/[^|\n`]+\.(?:js|mjs))`?\s*\|',
+    re.IGNORECASE,
+)
+SCOPE_ROW_RE = re.compile(
+    r'^\|\s*(Create|Modify|Reuse|Remove)(?:\s*\*?\([^)]*\)\*?)?\s*\|\s*([^|\n]+)\|',
+    re.IGNORECASE | re.MULTILINE,
+)
+ARCH_PATH_RE = re.compile(
+    r'\b((?:sections|snippets|assets|blocks|templates|config|layout|locales|src|app|packages|components|pages|lib|modules|services|api|extensions|public|styles|views|frontend|backend|workers)/[A-Za-z0-9_./-]+\.(?:liquid|js|mjs|ts|tsx|jsx|vue|svelte|css|scss|html|json|sql|py|php|go|rb|graphql|yaml|yml))\b'
+)
+NS_DEF_RE = re.compile(
+    r'(?:window\.)?([A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)*)\s*=\s*\{',
+)
+METHOD_DEF_RE = re.compile(r'(?:async\s+)?([a-zA-Z_][A-Za-z0-9_]*)\s*(?:\([^)]*\)\s*\{|:\s*(?:async\s*)?function\b)')
+SQL_CONSTRAINT_KEYWORDS = {
+    "primary", "foreign", "constraint", "unique", "check", "exclude", "index", "key", "like", "fulltext", "spatial"
+}
+PROFILE_HOURS = {
+    "A": (4.0, 16.0),
+    "B": (3.0, 10.0),
+    "C": (3.0, 16.0),
+}
+
+
+def resolve_spec_path(docs_root: pathlib.Path) -> pathlib.Path | None:
+    for cand in [docs_root / "01_spec.md", docs_root / "blueprint" / "01_spec.md"]:
+        if cand.exists():
+            return cand
+    return None
+
+
+def resolve_blueprint_files(docs_root: pathlib.Path) -> list[pathlib.Path]:
+    files: list[pathlib.Path] = []
+    for cand in [docs_root / "03_blueprint.md", docs_root / "blueprint" / "03_blueprint.md"]:
+        if cand.exists():
+            files.append(cand)
+    arch_dir = docs_root / "architecture"
+    if arch_dir.exists():
+        files.extend(sorted(arch_dir.rglob("*.md")))
+    return files
+
+
+def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str]):
+    text = backlog_path.read_text(encoding="utf-8")
+    rows = ROW_RE.findall(text)
+    if not rows:
+        print(f"ERROR: No task rows parsed in {backlog_path}", file=sys.stderr)
+        sys.exit(1)
+
+    total_be = 0.0
+    total_fe = 0.0
+
+    for task_id, b_be_s, b_fe_s, link_target in rows:
+        b_be, b_fe = float(b_be_s), float(b_fe_s)
+        p = pathlib.Path(link_target)
+        if not p.is_absolute():
+            p = (backlog_path.parent / p).resolve()
+        if not p.exists():
+            errors.append(f"{task_id}: linked file missing -> {link_target}")
+            continue
+        content = p.read_text(encoding="utf-8")
+        m = EFFORT_RE.search(content)
+        if not m:
+            errors.append(f"{task_id}: missing '**Effort:** BE `Xh`, FE `Yh`' line in {p.name}")
+        else:
+            f_be, f_fe = float(m.group(1)), float(m.group(2))
+            if (b_be, b_fe) != (f_be, f_fe):
+                errors.append(f"{task_id}: backlog ({b_be}h/{b_fe}h) != file ({f_be}h/{f_fe}h)")
+            if f_fe == 0.0 and UI_SCOPE_RE.search(content):
+                errors.append(f"{task_id}: Scope creates/modifies UI/frontend files (.liquid/.css/.js) but FE=0h")
+
+        t = b_be + b_fe
+        if not (args.min_task_h <= t <= args.max_task_h):
+            errors.append(f"{task_id}: total {t:g}h outside [{args.min_task_h:g}h, {args.max_task_h:g}h]")
+
+        if "## Acceptance criteria" not in content and "## Acceptance Criteria" not in content:
+            errors.append(f"{task_id}: missing '## Acceptance criteria' section")
+        if "## Verification" not in content:
+            errors.append(f"{task_id}: missing '## Verification' section")
+
+        rm = READINESS_RE.search(content)
+        if rm and rm.group(1) == "READY":
+            dep_block = re.search(r'## Dependencies and readiness(.*?)(?:\n## |\Z)', content, re.DOTALL)
+            if dep_block:
+                for dep_line in dep_block.group(1).splitlines():
+                    if dep_line.startswith("|") and ("WITH CLIENT" in dep_line or "BLOCKED" in dep_line.upper()):
+                        errors.append(
+                            f"{task_id}: Readiness is READY while Dependencies table still has blocking/WITH CLIENT gate"
+                        )
+                        break
+
+        total_be += b_be
+        total_fe += b_fe
+
+    total = total_be + total_fe
+    print(f"Tasks parsed: {len(rows)} | BE={total_be:g}h | FE={total_fe:g}h | TOTAL={total:g}h")
+    if not (0.0 < args.max_cap_pct <= 100.0):
+        errors.append(f"Invalid budget cap {args.max_cap_pct:g}%: must be within (0, 100]")
+    elif (
+        args.configured_cap_pct is not None
+        and args.max_cap_pct > args.configured_cap_pct + 1e-9
+        and not args.cap_waiver_reason
+    ):
+        errors.append(
+            f"Budget cap {args.max_cap_pct:g}% exceeds project.json configured cap "
+            f"{args.configured_cap_pct:g}% without --cap-waiver-reason"
+        )
+    if args.dev_budget:
+        pct = (total / args.dev_budget) * 100.0
+        reserve = args.dev_budget - total
+        waiver_note = f" | Waiver: {args.cap_waiver_reason}" if args.cap_waiver_reason else ""
+        print(
+            f"Budget check: {total:g}h / {args.dev_budget:g}h = {pct:.2f}% "
+            f"(Cap <= {args.max_cap_pct:g}% [{args.cap_source}], Reserve = {reserve:g}h / {100-pct:.2f}%{waiver_note})"
+        )
+        if pct > args.max_cap_pct + 1e-9:
+            errors.append(f"Total allocation {pct:.2f}% exceeds cap {args.max_cap_pct:g}%")
+
+
+def check_hygiene(docs_root: pathlib.Path, forbidden_csv: str | None, errors: list[str]):
+    files = sorted(docs_root.rglob("*.md"))
+    for extra in (
+        docs_root.parent / "AGENTS.md",
+        docs_root.parent / "project.json",
+        docs_root / "blueprint" / "blueprint.config.json",
+    ):
+        if extra.exists():
+            files.append(extra)
+
+    forbidden_terms = [t.strip() for t in (forbidden_csv or "").split(",") if t.strip()]
+    forbidden_re = re.compile("|".join(re.escape(t) for t in forbidden_terms), re.IGNORECASE) if forbidden_terms else None
+
+    checked = 0
+    for f in files:
+        if "evidence" in f.parts:
+            continue
+        checked += 1
+        for lineno, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            m = LOCAL_LEAK_RE.search(line)
+            if m:
+                errors.append(f"Hygiene leak ({m.group(0)}) in {f.relative_to(docs_root.parent)}:{lineno}")
+            if forbidden_re:
+                fm = forbidden_re.search(line)
+                if fm:
+                    errors.append(f"Forbidden term ({fm.group(0)}) in {f.relative_to(docs_root.parent)}:{lineno}")
+    print(f"Hygiene check: {checked} file(s) scanned")
+
+
+def _parse_oi_status_cell(cell: str) -> str:
+    cleaned = re.sub(r"[`*_]", "", cell).strip().upper()
+    if not cleaned:
+        return ""
+    if cleaned.startswith("DECIDED") or "PROVISIONAL CONFIRMED" in cleaned:
+        return "DECIDED"
+    if cleaned.startswith("WITH CLIENT"):
+        return "WITH CLIENT"
+    if cleaned.startswith("WITH TEAM"):
+        return "WITH TEAM"
+    if cleaned == "OPEN" or cleaned.startswith("OPEN "):
+        return "OPEN"
+    return ""
+
+
+def parse_open_items_status(path: pathlib.Path) -> dict[str, str]:
+    statuses: dict[str, str] = {}
+    section_status = ""
+    status_col_idx: int | None = None
+    oi_col_idx: int | None = None
+    sep_re = re.compile(r"^[\s|:-]+$")
+
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            upper = line.upper()
+            status_col_idx = None
+            oi_col_idx = None
+            if "WITH CLIENT" in upper:
+                section_status = "WITH CLIENT"
+            elif "DECIDED" in upper:
+                section_status = "DECIDED"
+            elif "WITH TEAM" in upper:
+                section_status = "WITH TEAM"
+            else:
+                section_status = ""
+            continue
+        if not line.lstrip().startswith("|") or sep_re.match(line):
+            continue
+
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not cells:
+            continue
+
+        # Detect header row column positions when present
+        upper_cells = [re.sub(r"[`*_]", "", c).strip().upper() for c in cells]
+        if any(h in upper_cells for h in ("STATUS", "TRẠNG THÁI")) and not OI_CODE_RE.search(line):
+            for idx, hdr in enumerate(upper_cells):
+                if hdr in ("STATUS", "TRẠNG THÁI") or "STATUS" in hdr or "TRẠNG THÁI" in hdr:
+                    status_col_idx = idx
+                elif hdr in ("ID", "MÃ", "MÃ OI", "OI", "MÃ OI-NN") or "OI-NN" in hdr:
+                    if oi_col_idx is None:
+                        oi_col_idx = idx
+            continue
+
+        oi_code = ""
+        if oi_col_idx is not None and oi_col_idx < len(cells):
+            m = OI_CODE_RE.search(cells[oi_col_idx])
+            if m:
+                oi_code = m.group(0)
+        if not oi_code:
+            for c in cells:
+                c_clean = re.sub(r"[`*_]", "", c).strip()
+                if re.fullmatch(r"OI-\d+", c_clean):
+                    oi_code = c_clean
+                    break
+        if not oi_code:
+            codes = OI_CODE_RE.findall(cells[0])
+            if codes:
+                oi_code = codes[0]
+        if not oi_code:
+            continue
+
+        row_status = ""
+        if status_col_idx is not None and status_col_idx < len(cells):
+            row_status = _parse_oi_status_cell(cells[status_col_idx])
+        if not row_status:
+            found_statuses = [st for c in cells if (st := _parse_oi_status_cell(c))]
+            for cand in ("DECIDED", "WITH CLIENT", "WITH TEAM", "OPEN"):
+                if cand in found_statuses:
+                    row_status = cand
+                    break
+        if not row_status:
+            row_status = section_status
+        if row_status:
+            statuses[oi_code] = row_status
+    return statuses
+
+
+def check_sync(docs_root: pathlib.Path, errors: list[str]):
+    bp_dir = docs_root / "blueprint"
+    img_checked = 0
+    if bp_dir.exists():
+        for md in sorted(bp_dir.glob("*.md")):
+            for lineno, line in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
+                for rel_img in IMG_LINK_RE.findall(line):
+                    img_checked += 1
+                    if not (bp_dir / rel_img).exists():
+                        errors.append(f"Missing blueprint image '{rel_img}' referenced in {md.name}:{lineno}")
+
+    # Resolve primary OI source of truth: Tier 2-3 tracking/open_items.md OR Tier 1 01_spec.md
+    oi_tracker = docs_root / "tracking" / "open_items.md"
+    spec_path = resolve_spec_path(docs_root)
+    primary_oi = oi_tracker if oi_tracker.exists() else spec_path
+
+    oi_checked = 0
+    if primary_oi and primary_oi.exists():
+        truth = parse_open_items_status(primary_oi)
+        client_truth = {k for k, v in truth.items() if v in {"WITH CLIENT", "OPEN"}}
+        decided_truth = {k for k, v in truth.items() if v == "DECIDED"}
+        oi_checked = len(truth)
+
+        # Secondary projections to cross-verify bidirectionally
+        projections: list[pathlib.Path] = []
+        if bp_dir.exists():
+            projections.extend(sorted(bp_dir.glob("*open-items*.md")))
+            for cand in [bp_dir / "clarification_matrix.md", bp_dir / "03_blueprint.md"]:
+                if cand.exists() and cand.resolve() != primary_oi.resolve():
+                    projections.append(cand)
+        for cand in [docs_root / "clarification_matrix.md", docs_root / "03_blueprint.md"]:
+            if cand.exists() and cand.resolve() != primary_oi.resolve():
+                projections.append(cand)
+
+        for proj in projections:
+            proj_status = parse_open_items_status(proj)
+            if not proj_status:
+                continue
+            for code in client_truth:
+                if code in proj_status and proj_status[code] not in {"WITH CLIENT", "OPEN"}:
+                    errors.append(
+                        f"OI sync mismatch: {code} is {truth[code]} in {primary_oi.name} but '{proj_status[code]}' in {proj.name}"
+                    )
+            for code in decided_truth:
+                if proj_status.get(code) in {"WITH CLIENT", "OPEN"}:
+                    errors.append(
+                        f"OI sync mismatch: {code} is DECIDED in {primary_oi.name} but still '{proj_status[code]}' in {proj.name}"
+                    )
+            # Reverse check: reject phantom OI-NN invented only in projections
+            if oi_tracker.exists() and "open-items" in proj.name:
+                for code in proj_status:
+                    if code not in truth:
+                        errors.append(
+                            f"OI split-brain: {code} exists in {proj.name} but is missing from {oi_tracker.name}"
+                        )
+
+        # Ensure Gate 1 status is not contradictory when clarification_matrix.md exists
+        for cm in [docs_root / "clarification_matrix.md", bp_dir / "clarification_matrix.md"]:
+            if cm.exists() and spec_path and spec_path.exists():
+                cm_txt = cm.read_text(encoding="utf-8")
+                sp_txt = spec_path.read_text(encoding="utf-8")
+                if "GIGO BRAKE ACTIVE" in cm_txt and "GATE 1 PASSED" in sp_txt:
+                    errors.append(
+                        f"Gate 1 split-brain: {cm.name} still declares GIGO BRAKE ACTIVE while {spec_path.name} says GATE 1 PASSED"
+                    )
+
+        # Ensure DECIDED items are not left marked Open/Pending in Hub/ExecSummary
+        for doc in [docs_root / "00_executive_summary.md", docs_root / "architecture" / "00_master_architecture.md"]:
+            if doc.exists():
+                for lineno, line in enumerate(doc.read_text(encoding="utf-8").splitlines(), 1):
+                    upper = line.upper()
+                    has_stale_provisional = "PROVISIONAL" in upper and "PROVISIONAL CONFIRMED" not in upper
+                    if "WITH CLIENT" in upper or "PENDING" in upper or has_stale_provisional:
+                        for code in OI_CODE_RE.findall(line):
+                            if code in decided_truth:
+                                errors.append(
+                                    f"OI sync mismatch: {code} is DECIDED in {primary_oi.name} but still marked pending/provisional in {doc.name}:{lineno}"
+                                )
+
+    # Prevent silent 0-item pass if OI codes exist in docs
+    if oi_checked == 0:
+        all_oi_mentions = any(
+            OI_CODE_RE.search(f.read_text(encoding="utf-8", errors="ignore"))
+            for f in docs_root.rglob("*.md")
+            if "evidence" not in f.parts
+        )
+        if all_oi_mentions:
+            errors.append(
+                "Sync check parsed 0 OI-NN rows despite OI-NN references existing in docs (check tracking/open_items.md or 01_spec.md table format)"
+            )
+
+    print(f"Sync check: {img_checked} image link(s), {oi_checked} OI-NN item(s) verified")
+
+
+def _strip_sql_comments(sql: str) -> str:
+    sql = re.sub(r'/\*.*?\*/', ' ', sql, flags=re.DOTALL)
+    sql = re.sub(r'--[^\n]*', '', sql)
+    return sql
+
+
+def parse_sql_tables(markdown_text: str) -> dict[str, set[str]]:
+    """Extract {table_name_lower: {col_name_lower, ...}} from SQL fenced blocks."""
+    tables: dict[str, set[str]] = {}
+    for fence in SQL_FENCE_RE.findall(markdown_text):
+        cleaned = _strip_sql_comments(fence)
+        for m in CREATE_TABLE_RE.finditer(cleaned):
+            table = m.group(1).lower()
+            idx = m.end()
+            depth = 1
+            buf: list[str] = []
+            while idx < len(cleaned) and depth > 0:
+                ch = cleaned[idx]
+                if ch == '(':
+                    depth += 1
+                    buf.append(ch)
+                elif ch == ')':
+                    depth -= 1
+                    if depth > 0:
+                        buf.append(ch)
+                else:
+                    buf.append(ch)
+                idx += 1
+            body = "".join(buf)
+            entries: list[str] = []
+            cur: list[str] = []
+            pdepth = 0
+            for ch in body:
+                if ch == '(':
+                    pdepth += 1
+                    cur.append(ch)
+                elif ch == ')':
+                    pdepth = max(0, pdepth - 1)
+                    cur.append(ch)
+                elif ch == ',' and pdepth == 0:
+                    entries.append("".join(cur).strip())
+                    cur = []
+                else:
+                    cur.append(ch)
+            if cur:
+                entries.append("".join(cur).strip())
+            cols = tables.setdefault(table, set())
+            for entry in entries:
+                if not entry:
+                    continue
+                first_tok = entry.split()[0].strip('"`').lower()
+                if not first_tok or first_tok in SQL_CONSTRAINT_KEYWORDS:
+                    continue
+                if re.match(r'^[a-z_][a-z0-9_]*$', first_tok):
+                    cols.add(first_tok)
+    return tables
+
+
+def _extract_braced_block(text: str, open_brace_idx: int) -> str:
+    depth = 1
+    idx = open_brace_idx + 1
+    out: list[str] = []
+    while idx < len(text) and depth > 0:
+        ch = text[idx]
+        if ch == '{':
+            depth += 1
+            out.append(ch)
+        elif ch == '}':
+            depth -= 1
+            if depth > 0:
+                out.append(ch)
+        else:
+            out.append(ch)
+        idx += 1
+    return "".join(out)
+
+
+def check_js_namespace_contracts(blueprint_files: list[pathlib.Path], task_files: list[pathlib.Path], errors: list[str]) -> int:
+    """Verify custom JS namespace method calls across docs match methods defined in Hub/Blueprint/Tasks."""
+    defined_ns: dict[str, set[str]] = {}
+    all_docs = blueprint_files + task_files
+    for f in all_docs:
+        txt = f.read_text(encoding="utf-8")
+        for fence in JS_FENCE_RE.findall(txt):
+            for m in NS_DEF_RE.finditer(fence):
+                ns = m.group(1)
+                body = _extract_braced_block(fence, m.end() - 1)
+                methods = set(METHOD_DEF_RE.findall(body))
+                if methods:
+                    defined_ns.setdefault(ns, set()).update(methods)
+
+    for ns, methods in defined_ns.items():
+        call_re = re.compile(rf'(?:window\.)?\b{re.escape(ns)}\.([a-zA-Z_][A-Za-z0-9_]*)\s*\(')
+        for f in all_docs:
+            txt = f.read_text(encoding="utf-8")
+            for lineno, line in enumerate(txt.splitlines(), 1):
+                for called in call_re.findall(line):
+                    if called not in methods:
+                        errors.append(
+                            f"JS API drift: '{ns}.{called}()' in {f.name}:{lineno} is not in defined methods {sorted(methods)}"
+                        )
+    return len(defined_ns)
+
+
+def check_file_references(
+    blueprint_files: list[pathlib.Path],
+    task_files: list[pathlib.Path],
+    repo_root: pathlib.Path | None,
+    prefix: str | None,
+    errors: list[str],
+) -> int:
+    """Verify Reuse Scope rows and custom-prefixed theme file references exist in tasks, architecture, or repo."""
+    created_files: set[str] = set()
+    for tf in task_files:
+        for action, raw_path in SCOPE_ROW_RE.findall(tf.read_text(encoding="utf-8")):
+            if action.lower() == "create":
+                found = ARCH_PATH_RE.findall(raw_path)
+                if found:
+                    created_files.update(found)
+                else:
+                    for part in raw_path.split(","):
+                        clean = part.strip().strip("`").lstrip("./")
+                        if clean and "<" not in clean and "*" not in clean and " " not in clean:
+                            created_files.add(clean)
+
+    arch_files: set[str] = set()
+    for bf in blueprint_files:
+        arch_files.update(ARCH_PATH_RE.findall(bf.read_text(encoding="utf-8")))
+
+    known_files = created_files | arch_files
+    checked = 0
+    prefixed_re = (
+        re.compile(
+            rf'\b((?:sections|snippets|assets|blocks)/_?{re.escape(prefix)}-[A-Za-z0-9_.-]+\.(?:liquid|js|css|scss|json))\b'
+        )
+        if prefix
+        else None
+    )
+
+    for tf in task_files:
+        txt = tf.read_text(encoding="utf-8")
+        # 1. Reuse rows must resolve to created_files, arch_files, or existing file on repo_root
+        for action, raw_path in SCOPE_ROW_RE.findall(txt):
+            if action.lower() != "reuse":
+                continue
+            reuse_paths = ARCH_PATH_RE.findall(raw_path)
+            if not reuse_paths:
+                reuse_paths = [
+                    p.strip().strip("`").lstrip("./")
+                    for p in raw_path.split(",")
+                    if p.strip().strip("`").lstrip("./")
+                ]
+            for clean in reuse_paths:
+                if not clean or "<" in clean or "*" in clean or " " in clean:
+                    continue
+                checked += 1
+                exists_on_disk = bool(repo_root and (repo_root / clean).exists())
+                if clean not in known_files and not exists_on_disk:
+                    errors.append(
+                        f"File reference drift: Reuse path '{clean}' in {tf.name} is neither created by tasks, declared in architecture/blueprint, nor found in repo"
+                    )
+
+        # 2. Custom-prefixed theme files referenced anywhere in task must be known or exist on disk
+        if prefixed_re:
+            seen_in_task: set[str] = set()
+            for p in prefixed_re.findall(txt):
+                if p in seen_in_task:
+                    continue
+                seen_in_task.add(p)
+                checked += 1
+                exists_on_disk = bool(repo_root and (repo_root / p).exists())
+                if p not in known_files and not exists_on_disk:
+                    errors.append(
+                        f"File reference drift: prefixed path '{p}' in {tf.name} is neither created by tasks, declared in architecture/blueprint, nor found in repo"
+                    )
+    return checked
+
+
+def check_consistency(
+    docs_root: pathlib.Path,
+    backlog_path: pathlib.Path,
+    repo_root: pathlib.Path | None,
+    prefix: str | None,
+    errors: list[str],
+):
+    # 1. Spec ID traceability (active F-xx / BR-xx / SCR-xx in 01_spec.md -> downstream docs)
+    spec_path = resolve_spec_path(docs_root)
+    spec_ids_checked = 0
+    if not spec_path:
+        errors.append("Consistency check failed: 01_spec.md not found in docs/ or docs/blueprint/")
+    else:
+        active_ids: list[str] = []
+        seen: set[str] = set()
+        for line in spec_path.read_text(encoding="utf-8").splitlines():
+            if "retired" in line.lower():
+                continue
+            m = SPEC_ID_DEF_RE.match(line.strip())
+            if m:
+                code = m.group(1)
+                if code not in seen:
+                    seen.add(code)
+                    active_ids.append(code)
+        downstream_files = resolve_blueprint_files(docs_root)
+        tasks_dir = backlog_path.parent
+        task_md_files = sorted(tasks_dir.glob("*.md"))
+        downstream_files.extend(task_md_files)
+        downstream_blob = "\n".join(
+            f.read_text(encoding="utf-8") for f in downstream_files if f.exists()
+        )
+        spec_ids_checked = len(active_ids)
+        if spec_ids_checked == 0:
+            errors.append(f"Consistency check failed: parsed 0 Spec IDs (F-xx/BR-xx/SCR-xx) from {spec_path.name}")
+        elif downstream_files:
+            for code in active_ids:
+                if not re.search(rf'\b{re.escape(code)}\b', downstream_blob):
+                    errors.append(
+                        f"Spec traceability gap: active ID {code} in {spec_path.name} is not referenced in architecture/blueprint or tasks/"
+                    )
+
+    # 2. SQL DDL table & column consistency (Hub DDL vs task Micro-DDL)
+    bp_files = resolve_blueprint_files(docs_root)
+    hub_tables: dict[str, set[str]] = {}
+    for hp in bp_files:
+        for tbl, cols in parse_sql_tables(hp.read_text(encoding="utf-8")).items():
+            hub_tables.setdefault(tbl, set()).update(cols)
+
+    task_files = [f for f in sorted(backlog_path.parent.glob("*.md")) if f.resolve() != backlog_path.resolve()]
+    ddl_tasks_checked = 0
+    if hub_tables:
+        for task_file in task_files:
+            task_tables = parse_sql_tables(task_file.read_text(encoding="utf-8"))
+            if not task_tables:
+                continue
+            ddl_tasks_checked += 1
+            for tbl, cols in task_tables.items():
+                if tbl not in hub_tables:
+                    errors.append(
+                        f"DDL table drift: table '{tbl}' in {task_file.name} is not defined in Hub DDL"
+                    )
+                    continue
+                unknown_cols = sorted(cols - hub_tables[tbl])
+                for col in unknown_cols:
+                    errors.append(
+                        f"DDL column drift: '{tbl}.{col}' in {task_file.name} is not defined in Hub DDL"
+                    )
+
+    # 3. JS Namespace contract consistency (Profile B/C storefront contracts)
+    ns_checked = check_js_namespace_contracts(bp_files, task_files, errors)
+
+    # 4. File reference drift check (Reuse rows & prefixed theme paths)
+    files_checked = check_file_references(bp_files, task_files, repo_root, prefix, errors)
+
+    print(
+        f"Consistency check: {spec_ids_checked} spec ID(s), {len(hub_tables)} hub SQL table(s), "
+        f"{ddl_tasks_checked} Micro-DDL task(s), {ns_checked} JS namespace(s), {files_checked} file ref(s) verified"
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Verify Stage 4 Dev backlog math, hygiene, doc sync, and consistency.")
+    parser.add_argument("--backlog", required=False, help="Path to docs/tasks/backlog.md (required unless running --check-hygiene / --check-sync only)")
+    parser.add_argument("--profile", choices=["A", "B", "C"], help="System profile (sets default task hour bounds: A=4..16, B=3..10, C=3..16)")
+    parser.add_argument("--dev-budget", type=float, help="Total contractual Dev hours (overrides project.json budget.devHours)")
+    parser.add_argument("--max-cap-pct", type=float, default=None, help="Max %% of Dev budget allocated to build tasks (overrides project.json budget.devCapPct; fallback default 80)")
+    parser.add_argument("--cap-waiver-reason", help="Required justification when overriding --max-cap-pct above project.json budget.devCapPct")
+    parser.add_argument("--min-task-h", type=float, default=None, help="Min hours per task (default: 3 for Profile B/C, 4 for A)")
+    parser.add_argument("--max-task-h", type=float, default=None, help="Max hours per task (default: 10 for Profile B, 16 for A/C)")
+    parser.add_argument("--docs-root", help="Path to docs/ directory (defaults to parent of backlog parent)")
+    parser.add_argument("--repo-root", help="Optional target repo root to verify existing files and read project.json")
+    parser.add_argument("--prefix", help="Optional custom file prefix (e.g. acme) for prefixed theme file drift checks")
+    parser.add_argument("--check-hygiene", action="store_true", help="Scan docs for local paths or forbidden terms")
+    parser.add_argument("--forbidden", help="Comma-separated forbidden project/client terms for hygiene check")
+    parser.add_argument("--check-sync", action="store_true", help="Verify blueprint image links and OI-NN cross-doc sync")
+    parser.add_argument(
+        "--check-consistency",
+        action="store_true",
+        help="Verify active 01_spec.md IDs traceability, Hub DDL vs task Micro-DDL, JS namespaces, and file refs",
+    )
+    parser.add_argument(
+        "--check-all",
+        action="store_true",
+        help="Run all optional gates (--check-hygiene --check-sync --check-consistency)",
+    )
+    args = parser.parse_args()
+
+    default_min, default_max = PROFILE_HOURS.get(args.profile or "A", (4.0, 16.0))
+    if args.min_task_h is None:
+        args.min_task_h = default_min
+    if args.max_task_h is None:
+        args.max_task_h = default_max
+
+    backlog_path: pathlib.Path | None = None
+    if args.backlog:
+        backlog_path = pathlib.Path(args.backlog).resolve()
+        if not backlog_path.exists():
+            print(f"ERROR: backlog not found: {backlog_path}", file=sys.stderr)
+            sys.exit(1)
+    else:
+        if args.check_all or args.check_consistency or not (args.check_hygiene or args.check_sync):
+            print("ERROR: --backlog is required unless running --check-hygiene / --check-sync only.", file=sys.stderr)
+            sys.exit(1)
+
+    docs_root = (
+        pathlib.Path(args.docs_root).resolve()
+        if args.docs_root
+        else (backlog_path.parent.parent if backlog_path else pathlib.Path("docs").resolve())
+    )
+    repo_root = pathlib.Path(args.repo_root).resolve() if args.repo_root else None
+    errors: list[str] = []
+    project_cfg: dict = {}
+    for pj_parent in ([repo_root] if repo_root else []) + [docs_root.parent]:
+        pj = pj_parent / "project.json"
+        if pj.exists():
+            try:
+                loaded = json.loads(pj.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    project_cfg = loaded
+                    break
+            except Exception as exc:
+                errors.append(f"Failed to parse {pj}: {exc}")
+                break
+
+    prefix = args.prefix or ((project_cfg.get("prefix") or project_cfg.get("codePrefix") or "").lower() or None)
+
+    cfg_budget = project_cfg.get("budget") if isinstance(project_cfg.get("budget"), dict) else {}
+    cfg_dev_hours = cfg_budget.get("devHours")
+    cfg_cap_pct = cfg_budget.get("devCapPct")
+    cfg_waiver = str(cfg_budget.get("capWaiverReason") or "").strip() or None
+
+    if args.dev_budget is None and isinstance(cfg_dev_hours, (int, float)) and cfg_dev_hours > 0:
+        args.dev_budget = float(cfg_dev_hours)
+    if not args.cap_waiver_reason and cfg_waiver:
+        args.cap_waiver_reason = cfg_waiver
+
+    args.configured_cap_pct = float(cfg_cap_pct) if isinstance(cfg_cap_pct, (int, float)) else None
+    if args.max_cap_pct is not None:
+        args.cap_source = "cli"
+    elif args.configured_cap_pct is not None:
+        args.max_cap_pct = args.configured_cap_pct
+        args.cap_source = "project.json"
+    else:
+        args.max_cap_pct = 80.0
+        args.cap_source = "default"
+
+    if backlog_path:
+        check_backlog_tasks(backlog_path, args, errors)
+    if args.check_all or args.check_hygiene:
+        check_hygiene(docs_root, args.forbidden, errors)
+    if args.check_all or args.check_sync:
+        check_sync(docs_root, errors)
+    if backlog_path and (args.check_all or args.check_consistency):
+        check_consistency(docs_root, backlog_path, repo_root, prefix, errors)
+
+    if errors:
+        print("\nFAILED:")
+        for e in errors:
+            print(f"  - {e}")
+        sys.exit(1)
+
+    print("✓ BACKLOG VERIFICATION PASSED" if backlog_path else "✓ DOCS HYGIENE / SYNC CHECK PASSED")
+
+
+if __name__ == "__main__":
+    main()

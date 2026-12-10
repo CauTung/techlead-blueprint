@@ -1,0 +1,6 @@
+{
+  "prefix": "acme",
+  "budget": {
+    "devCapPct": 85
+  }
+}
