@@ -5,7 +5,8 @@ description: >-
   Use when designing new software systems from a brief/Figma/legacy dump, writing system specs
   (01_spec.md), clarification matrices, Hub-and-Spoke architecture (00_master_architecture.md,
   domains/*.md), running Dual ARB reviews (Lead BA + Principal SA), breaking down execution tasks
-  (docs/tasks/) with EARS/V-01/V-02 and consistency audits, or handling major Change Requests.
+  (docs/tasks/) with EARS/V-01/V-02 and consistency audits, or handling major Change Requests
+  ("thiết kế kiến trúc hệ thống mới", "viết spec hệ thống", "tách task dự án mới").
   Do NOT use for presales project pricing/RFP/SOW estimation (use project-et) or single sprint
   ticket bugfixes (use process-task).
 ---
