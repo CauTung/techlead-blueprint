@@ -125,6 +125,15 @@ eslint.config.mjs
 .prettierrc.json
 .prettierignore
 .theme-check.yml
+
+# Optional store-managed JSON ignores (uncomment during UAT/Transfer freeze or post-Go-Live):
+# config/settings_data.json
+# config/markets.json
+# sections/*.json
+# templates/*.json
+# templates/**/*.json
+# blocks/ai_gen_block*
+# /locales\\/(?!.*\\.schema\\.json$).*\\.json/
 """,
         overwrite=args.overwrite,
     )

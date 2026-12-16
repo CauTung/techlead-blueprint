@@ -1,5 +1,18 @@
 # Changelog — `techlead-blueprint`
 
+## `v2.8.0` — `2026-12-16`
+- **Web Dev-First Hardening & Data Migration (`template_data_migration.md`, `verify_backlog.py`, `Rule 02/06`, `QR-PF-04/05`, Tier 1 Trim):**
+  - Tạo [templates/03_components/template_data_migration.md](./templates/03_components/template_data_migration.md): biểu mẫu chuẩn Web/SaaS Transfer Migration (Fail-Closed `FORBIDDEN_STORES` & Dry-Run `--apply`, Field/ID Mapping, Cleansing, Two-Pass Delta Sync + Freeze Window, Reconciliation Checksums, `301` & Rollback).
+  - Nâng cấp [scripts/verify_backlog.py](./scripts/verify_backlog.py): bổ sung `parse_backlog_rows()` đọc linh hoạt theo tên cột header (hỗ trợ mọi thứ tự/số lượng cột và format effort, giữ fallback headerless) và hỗ trợ `ALTER TABLE ... ADD COLUMN` trong `parse_sql_tables()`.
+  - Vá giao điểm [Rule 02](./rules/02_database_data_integrity_rules.md) & [Rule 06](./rules/06_security_compliance_rules.md) (§3.3): chuẩn hóa **PII Anonymization / Tách bảng `user_pii` / Crypto-shredding** khi xóa tài khoản (`QR-PV-02`) mà vẫn bảo toàn Transaction Snapshots & `ON DELETE RESTRICT` + `audit_logs`.
+  - Bổ sung Technical Sizing & Abuse Guardrails (`QR-PF-04` Data growth/partitioning & `QR-PF-05` Payload cap/rate-limit) vào [template_quality_requirements.md](./templates/03_components/template_quality_requirements.md), không thêm OPEX/billing chồng chéo với `project-et`.
+  - Tinh gọn Tier 1 trong [template_blueprint.md](./templates/01_core/template_blueprint.md) (**Profile-Aware Pruning** bỏ nội dung chi tiết các mục N/A theo Profile; task nội bộ `< 5 MD` đi thẳng `process-task`) và chuẩn hóa **Single Env Source** (`project.json` + `access_checklist.md`) tại [template_project_agents_md.md](./templates/01_core/template_project_agents_md.md) & [SKILL.md](./SKILL.md).
+- **Shopify / Horizon Field Backports (`adapters/shopify/` & `bootstrap_horizon_dx.py`):**
+  - Cập nhật [adapters/shopify/SHOPIFY_PLAYBOOK.md](./adapters/shopify/SHOPIFY_PLAYBOOK.md) (§5): chuyển cô lập sản phẩm test sang trạng thái **`Unlisted`** của Shopify (giữ `seo.hidden = 1` làm fallback), bổ sung lưu ý `--ignore` JSON Theme Editor khi CI deploy UAT/Transfer và ignore storefront `locales/*.json` (giữ `locales/*.schema.json`) sau Go-Live.
+  - Cập nhật [adapters/shopify/HORIZON_GOTCHAS.md](./adapters/shopify/HORIZON_GOTCHAS.md): bổ sung §1 **CI Deploy Preservation & `docs/uat-snapshots/`** và §3 **`ValidSettingsKey` Theme Check Trap**.
+  - Bổ sung khối optional store-managed JSON ignores (commented) trong `.shopifyignore` của [scripts/bootstrap_horizon_dx.py](./scripts/bootstrap_horizon_dx.py).
+- Đồng bộ [SKILL.md](./SKILL.md), [README.md](./README.md), [AGENTS.md](./AGENTS.md), [references/catalog.md](./references/catalog.md) (39 template files) và bổ sung `test_15_v28_web_dev_first_and_field_backports` trong [tests/test_skill_scripts.py](./tests/test_skill_scripts.py).
+
 ## `v2.7.0` — `2026-12-09`
 - **Horizon DX Scaffolder & Guardrail Standardization (Fidelity Against Upstream Horizon v4.5.0):**
   - Nâng cấp [scripts/bootstrap_horizon_dx.py](./scripts/bootstrap_horizon_dx.py):

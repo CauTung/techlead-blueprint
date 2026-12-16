@@ -27,6 +27,9 @@ import sys
 ROW_RE = re.compile(
     r'\|\s*\*\*`?([A-Z0-9_-]+)`?\*\*\s*\|[^|]+\|[^|]+\|[^|]+\|\s*`(\d+(?:\.\d+)?)h\s*/\s*(\d+(?:\.\d+)?)h`\s*\|[^|]+\|[^|]+\|[^|]+\|\s*\[[^\]]+\]\((?:file://)?([^)]+)\)\s*\|'
 )
+EFFORT_CELL_RE = re.compile(r'`?\*?\*?(\d+(?:\.\d+)?)h\s*/\s*(\d+(?:\.\d+)?)h\*?\*?`?')
+LINK_CELL_RE = re.compile(r'\[[^\]]+\]\((?:file://)?([^)]+)\)')
+TASK_ID_CELL_RE = re.compile(r'^[`*\s]*([A-Z0-9][A-Z0-9_-]*)[`*\s]*$')
 EFFORT_RE = re.compile(
     r'\*\*Effort:\*\*\s*BE\s*`?(\d+(?:\.\d+)?)h`?,\s*FE\s*`?(\d+(?:\.\d+)?)h`?'
 )
@@ -38,6 +41,16 @@ SQL_FENCE_RE = re.compile(r'```(?:sql|postgres|postgresql|mysql)\b(.*?)```', re.
 JS_FENCE_RE = re.compile(r'```(?:js|javascript|ts|typescript)\b(.*?)```', re.IGNORECASE | re.DOTALL)
 CREATE_TABLE_RE = re.compile(
     r'\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:["`]?[A-Za-z_][A-Za-z0-9_]*["`]?\.)?["`]?([A-Za-z_][A-Za-z0-9_]*)["`]?\s*\(',
+    re.IGNORECASE,
+)
+ALTER_TABLE_RE = re.compile(
+    r'\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:["`]?[A-Za-z_][A-Za-z0-9_]*["`]?\.)?["`]?([A-Za-z_][A-Za-z0-9_]*)["`]?\s+([^;]+)',
+    re.IGNORECASE | re.DOTALL,
+)
+ADD_COL_RE = re.compile(
+    r'\bADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?'
+    r'(?!CONSTRAINT\b|PRIMARY\b|UNIQUE\b|FOREIGN\b|CHECK\b|INDEX\b|KEY\b|EXCLUDE\b|FULLTEXT\b|SPATIAL\b|PARTITION\b)'
+    r'["`]?([A-Za-z_][A-Za-z0-9_]*)["`]?\s+[A-Za-z_]',
     re.IGNORECASE,
 )
 SPEC_ID_DEF_RE = re.compile(
@@ -86,9 +99,71 @@ def resolve_blueprint_files(docs_root: pathlib.Path) -> list[pathlib.Path]:
     return files
 
 
+def _split_md_row(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def parse_backlog_rows(text: str) -> list[tuple[str, str, str, str]]:
+    """Parse task rows from backlog.md using header column names (any column count/order) with ROW_RE fallback."""
+    lines = text.splitlines()
+    sep_re = re.compile(r"^[\s|:-]+$")
+    rows: list[tuple[str, str, str, str]] = []
+    task_col: int | None = None
+    effort_col: int | None = None
+    link_col: int | None = None
+    in_task_table = False
+
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            in_task_table = False
+            task_col = effort_col = link_col = None
+            continue
+        if sep_re.match(stripped):
+            continue
+
+        cells = _split_md_row(stripped)
+        if not cells:
+            continue
+
+        if idx + 1 < len(lines) and sep_re.match(lines[idx + 1].strip()):
+            hdrs = [re.sub(r"[`*_]", "", c).strip().upper() for c in cells]
+            t_idx = next(
+                (i for i, h in enumerate(hdrs) if h in ("ID", "TASK ID", "MÃ TASK", "TASK_ID") or "MÃ TASK" in h or "TASK ID" in h),
+                None,
+            )
+            if t_idx is None:
+                t_idx = next((i for i, h in enumerate(hdrs) if "TASK" in h), None)
+            e_idx = next((i for i, h in enumerate(hdrs) if "EFFORT" in h or "BE / FE" in h or "BE/FE" in h), None)
+            l_idx = next((i for i, h in enumerate(hdrs) if any(k in h for k in ("FILE", "CHI TIẾT", "ĐẶC TẢ", "SPEC", "LINK"))), None)
+            if t_idx is not None and e_idx is not None:
+                task_col, effort_col, link_col = t_idx, e_idx, l_idx
+                in_task_table = True
+            else:
+                in_task_table = False
+                task_col = effort_col = link_col = None
+            continue
+
+        if not in_task_table or task_col is None or effort_col is None:
+            continue
+        if max(task_col, effort_col) >= len(cells):
+            continue
+
+        tid_m = TASK_ID_CELL_RE.match(cells[task_col])
+        eff_m = EFFORT_CELL_RE.search(cells[effort_col])
+        link_cell = cells[link_col] if (link_col is not None and link_col < len(cells)) else " ".join(cells)
+        lnk_m = LINK_CELL_RE.search(link_cell) or LINK_CELL_RE.search(" ".join(cells))
+        if tid_m and eff_m and lnk_m:
+            rows.append((tid_m.group(1), eff_m.group(1), eff_m.group(2), lnk_m.group(1)))
+
+    if rows:
+        return rows
+    return ROW_RE.findall(text)
+
+
 def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str]):
     text = backlog_path.read_text(encoding="utf-8")
-    rows = ROW_RE.findall(text)
+    rows = parse_backlog_rows(text)
     if not rows:
         print(f"ERROR: No task rows parsed in {backlog_path}", file=sys.stderr)
         sys.exit(1)
@@ -429,6 +504,13 @@ def parse_sql_tables(markdown_text: str) -> dict[str, set[str]]:
                     continue
                 if re.match(r'^[a-z_][a-z0-9_]*$', first_tok):
                     cols.add(first_tok)
+        for am in ALTER_TABLE_RE.finditer(cleaned):
+            table = am.group(1).lower()
+            alter_body = am.group(2)
+            for cm in ADD_COL_RE.finditer(alter_body):
+                col = cm.group(1).lower()
+                if col not in SQL_CONSTRAINT_KEYWORDS:
+                    tables.setdefault(table, set()).add(col)
     return tables
 
 

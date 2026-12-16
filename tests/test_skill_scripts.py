@@ -23,7 +23,7 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
         skill_sz = (SKILL_ROOT / "SKILL.md").stat().st_size
         self.assertLess(skill_sz, 20000, f"SKILL.md too large ({skill_sz} bytes)")
         template_files = [p for p in (SKILL_ROOT / "templates").rglob("*") if p.is_file()]
-        self.assertEqual(len(template_files), 38, f"Expected 38 template files, found {len(template_files)}")
+        self.assertEqual(len(template_files), 39, f"Expected 39 template files, found {len(template_files)}")
         self.assertTrue((SKILL_ROOT / "adapters/shopify/HORIZON_GOTCHAS.md").is_file())
         cfg_path = SKILL_ROOT / "templates/01_core/template_project_config.json"
         self.assertTrue(cfg_path.is_file())
@@ -715,6 +715,92 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
             res_cap_fail = subprocess.run(["bash", "scripts/check-horizon-guard.sh"], cwd=repo, capture_output=True, text=True)
             self.assertNotEqual(res_cap_fail.returncode, 0)
             self.assertIn("exceeds insertion cap", res_cap_fail.stdout)
+
+    def test_15_v28_web_dev_first_and_field_backports(self):
+        # 1. verify_backlog.py parses flexible header-mapped backlog tables (7 cols, reordered, no backticks) + ALTER TABLE ADD COLUMN
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = pathlib.Path(tmp) / "docs"
+            (docs / "architecture").mkdir(parents=True)
+            (docs / "tasks").mkdir(parents=True)
+            (docs / "01_spec.md").write_text("| `F-01` | Core Migration | Active |\n", encoding="utf-8")
+            (docs / "architecture/00_master_architecture.md").write_text(
+                "Ref: F-01\n```sql\n"
+                "CREATE TABLE orders (id BIGINT PRIMARY KEY);\n"
+                "ALTER TABLE orders ADD COLUMN deleted_at TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS external_ref VARCHAR(64);\n"
+                "```\n",
+                encoding="utf-8",
+            )
+            (docs / "tasks/backlog.md").write_text(
+                "| Task ID | Title | Spec File | Effort (BE / FE) | Readiness | Status | Group |\n"
+                "|---|---|---|---|---|---|---|\n"
+                "| **`T-01`** | Alter orders | [T-01](./T-01-alter.md) | 4h / 0h | `READY` | `[ ]` | A |\n",
+                encoding="utf-8",
+            )
+            (docs / "tasks/T-01-alter.md").write_text(
+                "# T-01\n**Readiness:** `READY`\n**Effort:** BE `4h`, FE `0h`\n"
+                "```sql\nCREATE TABLE orders (id BIGINT, deleted_at TIMESTAMPTZ, external_ref VARCHAR(64));\n```\n"
+                "## Acceptance criteria\n- T-01-AC1: F-01\n## Verification\nV-01 / V-02\n",
+                encoding="utf-8",
+            )
+            res_ok = subprocess.run(
+                [
+                    "python3",
+                    str(VERIFY_BACKLOG),
+                    "--backlog",
+                    str(docs / "tasks/backlog.md"),
+                    "--profile",
+                    "A",
+                    "--dev-budget",
+                    "10",
+                    "--check-all",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_ok.returncode, 0, res_ok.stdout + res_ok.stderr)
+
+            # Verify unknown column NOT in CREATE/ALTER still fails DDL drift
+            (docs / "tasks/T-01-alter.md").write_text(
+                "# T-01\n**Readiness:** `READY`\n**Effort:** BE `4h`, FE `0h`\n"
+                "```sql\nALTER TABLE orders ADD COLUMN ghost_col TEXT;\n```\n"
+                "## Acceptance criteria\n- T-01-AC1: F-01\n## Verification\nV-01 / V-02\n",
+                encoding="utf-8",
+            )
+            res_drift = subprocess.run(
+                ["python3", str(VERIFY_BACKLOG), "--backlog", str(docs / "tasks/backlog.md"), "--profile", "A", "--check-consistency"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(res_drift.returncode, 0)
+            self.assertIn("DDL column drift: 'orders.ghost_col'", res_drift.stdout)
+
+        # 2. v2.8.0 docs & field backports parity checks
+        mig_tpl = (SKILL_ROOT / "templates/03_components/template_data_migration.md").read_text(encoding="utf-8")
+        for needle in ("FORBIDDEN_STORES", "Delta Sync", "RECONCILIATION MATRIX", "301"):
+            self.assertIn(needle, mig_tpl)
+
+        r02 = (SKILL_ROOT / "rules/02_database_data_integrity_rules.md").read_text(encoding="utf-8")
+        r06 = (SKILL_ROOT / "rules/06_security_compliance_rules.md").read_text(encoding="utf-8")
+        self.assertIn("QR-PV-02", r02)
+        self.assertIn("Anonymization", r06)
+        self.assertIn("Crypto-shredding", r06)
+
+        qr_tpl = (SKILL_ROOT / "templates/03_components/template_quality_requirements.md").read_text(encoding="utf-8")
+        self.assertIn("QR-PF-04", qr_tpl)
+        self.assertIn("QR-PF-05", qr_tpl)
+
+        bp_tpl = (SKILL_ROOT / "templates/01_core/template_blueprint.md").read_text(encoding="utf-8")
+        ag_tpl = (SKILL_ROOT / "templates/01_core/template_project_agents_md.md").read_text(encoding="utf-8")
+        self.assertIn("Profile-Aware Pruning", bp_tpl)
+        self.assertIn("Single Env Source", ag_tpl)
+
+        pb_txt = (SKILL_ROOT / "adapters/shopify/SHOPIFY_PLAYBOOK.md").read_text(encoding="utf-8")
+        hg_txt = (SKILL_ROOT / "adapters/shopify/HORIZON_GOTCHAS.md").read_text(encoding="utf-8")
+        bs_txt = (SKILL_ROOT / "scripts/bootstrap_horizon_dx.py").read_text(encoding="utf-8")
+        self.assertIn("Unlisted", pb_txt)
+        self.assertIn("ValidSettingsKey", hg_txt)
+        self.assertIn("config/settings_data.json", hg_txt)
+        self.assertIn("templates/**/*.json", bs_txt)
 
 
 if __name__ == "__main__":

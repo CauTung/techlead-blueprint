@@ -1,6 +1,6 @@
 # Template Đặc Tả Blueprint Kỹ Thuật Đa Công Nghệ (Adaptive Deep Blueprint Template)
 
-> **NGUYÊN TẮC THÍCH ỨNG**: Template này là **khung năng lực kiến trúc (Architectural Framework)** chuẩn mực. Cấu trúc 12 chương là **bất biến**, nhưng nội dung công nghệ cụ thể (Frontend, Backend, Database, Concurrency, Queue) sẽ **tự động biến thiên tương thích 100% với Tech Stack thực tế của dự án** (Laravel, NestJS, Go, FastAPI, Spring Boot; PostgreSQL, MySQL, MongoDB; Next.js, Vue, Flutter, React Native...).
+> **NGUYÊN TẮC THÍCH ỨNG & TINH GỌN TIER 1 (`Profile-Aware Pruning`)**: Template này là **khung năng lực kiến trúc** cho Tier 1 (`< 20 MD`). Giữ đủ 12 đề mục chương để không gãy cấu trúc tra cứu, nhưng **bắt buộc ghi `N/A — <Lý do theo Profile>` (1 dòng) và bỏ qua nội dung chi tiết cho các chương không thuộc hình thái dự án** (ví dụ: dự án `Profile B` thuần Storefront Theme **bỏ qua** `§2.3 Docker Compose`, `§5 SQL DDL`, `§6 Redis Lua/Queue` và chỉ ghi cấu hình Metadata/Client Bus/Section Contracts). Với task nội bộ nhỏ (`< 5 MD`) không cần Client Sign-Off, chuyển thẳng sang `process-task` thay vì dùng blueprint 12 chương.
 
 ---
 

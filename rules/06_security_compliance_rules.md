@@ -45,6 +45,11 @@ Tài liệu này định nghĩa các quy tắc phòng thủ chiều sâu (Defens
    * **CẤM TUYỆT ĐỐI** ghi log thô các trường nhạy cảm: `password`, `token`, `otp`, `secret`, `credit_card`.
    * Số điện thoại trong log phải che các số giữa: `<MASKED_PHONE>` *(vd: `+XX****123`)*.
    * Email trong log phải che phần thân: `u***r@domain.com`.
+3. **Xóa Dữ liệu Cá nhân Không Phá vỡ Toàn vẹn Giao dịch (`QR-PV-02` vs Rule 02 Snapshots & Audit Log)**:
+   * Áp dụng khi hệ thống có tính năng *"Xóa tài khoản / Quyền được lãng quên"* (GDPR / PDPD / APPs) trên web có đơn hàng, hóa đơn hoặc `audit_logs` gắn `ON DELETE RESTRICT`:
+     - **Cách 1 — PII Anonymization tại chỗ (Khuyến nghị Web Monolith):** Xóa/ghi đè các cột PII định danh trong bảng `users` và cột snapshot PII trên bảng giao dịch (`email = 'deleted_<id>@anonymized.invalid'`, `phone = NULL`, `full_name = 'REDACTED'`, `address_line = 'REDACTED'`, xóa `blind_index`), thu hồi toàn bộ token/session, đánh dấu `deleted_at = NOW()`, nhưng **giữ nguyên** `id`, `total_amount`, `tax`, `currency`, `items`, `created_at` để báo cáo tài chính/kế toán không sai lệch.
+     - **Cách 2 — Tách bảng `user_pii` hoặc Crypto-shredding:** Lưu PII vào bảng/kho riêng mã hóa bằng khóa theo user (DEK); khi xóa tài khoản chỉ xóa bản ghi `user_pii` hoặc hủy DEK, mọi bảng giao dịch & `audit_logs` chỉ tham chiếu `actor_id` vô danh.
+     - **Với `audit_logs`:** Không lưu raw PII có thể nhận diện lại người dùng đã xóa; chỉ giữ `actor_id` + diff trường nghiệp vụ/trạng thái (hoặc mask PII trước khi ghi log).
 
 ---
 

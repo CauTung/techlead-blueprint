@@ -20,6 +20,8 @@
 | `QR-PF-01` | API p95 latency (core read endpoints) | `<= 200 ms` dưới tải bình thường | k6 / Prometheus `http_request_duration_seconds` p95 | `Proposed` |
 | `QR-PF-02` | Storefront / Web LCP | Desktop `<= 2.5 s`, Mobile LTE `<= 3.0 s` (75th pct) | Lighthouse / PageSpeed Insights trên 5 lần chạy | `Proposed` |
 | `QR-PF-03` | Peak concurrency | `>= <N> CCU`, `<M> req/min`, error rate `< 0.5%` | Load test bằng k6 trên môi trường Staging trước Go-Live | `Open (OI-xx)` |
+| `QR-PF-04` | Data growth & archival guardrails | Dự báo `<N> rows/năm`; đánh Partial Index & kích hoạt Partitioning/Archive job khi bảng vượt `<M>M` bản ghi | `EXPLAIN (ANALYZE, BUFFERS)` + kiểm tra retention/archive job trên Staging | `Proposed` |
+| `QR-PF-05` | Payload size & Costly-endpoint quota guard | Upload tối đa `<X> MB`, JSON body `<= <Y> KB`; rate limit `<K> req/phút/IP\|actor` cho OTP/SMS/Email/3rd-party API | Integration test vượt ngưỡng trả `413`/`429` chuẩn RFC 7807 | `Proposed` |
 
 ## 2. Availability & Recovery (`QR-AV`)
 

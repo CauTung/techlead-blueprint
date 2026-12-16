@@ -17,6 +17,7 @@
   3. Template JSON seed resource setting là chuỗi rỗng `""` (nên bỏ default và dùng fallback Liquid `linklists['<handle>']`).
 - **Giới hạn 50 MB tính trên toàn bộ snapshot nhánh**: Luôn ignore thư mục ảnh chụp, PDF, docs nặng trong `.gitignore` / `.shopifyignore`.
 - **Chỉnh sửa trên Theme Editor tự commit ngược về nhánh nối Git**: Luôn `git pull` trước mỗi phiên code và **tuyệt đối cấm force-push** đè mất chỉnh sửa của merchant.
+- **Bảo toàn JSON Theme Editor khi CI Deploy UAT / Transfer Store**: Khi đẩy code tự động sang store UAT mà QA/khách đang chỉnh trực tiếp trong Theme Editor, luôn giữ bản backup read-only (vd `docs/uat-snapshots/<YYYY-MM-DD>/`) và truyền `--ignore config/settings_data.json --ignore config/markets.json --ignore 'sections/*.json' --ignore 'templates/*.json' --ignore 'templates/**/*.json' --ignore 'blocks/ai_gen_block*'` (cần tạo template JSON mới thì push tường minh 1 lần bằng `--only`). Sau Go-Live có thể ignore `locales/*.json` (nhưng giữ `locales/*.schema.json`) để không ghi đè *Edit default theme content*.
 - **Admin API mới là nguồn chân lý kiểm tra "code đã lên chưa"**: Asset có thể đã cập nhật nhưng theme `updated_at` chưa đổi nên `?v=` digest cũ vẫn nằm trên CDN. Kiểm tra trực tiếp `GET /admin/api/<ver>/themes/<id>/assets.json?asset[key]=...` thay vì đoán qua storefront cache.
 
 ---
@@ -40,6 +41,7 @@
   - Setting `id` khớp `^[a-z][a-z0-9_-]*$` (không số đầu, không chữ hoa, không trùng).
   - Setting `range` bắt buộc `(max - min) / step <= 100` (vượt ngưỡng làm hỏng toàn bộ schema section).
   - Không khai báo `"blocks": []` rỗng nếu section chỉ dùng static presets (bỏ hẳn key `blocks`).
+  - **`ValidSettingsKey` (Theme Check)**: Khi xóa hoặc đổi tên setting trong `sections/*.liquid` / `blocks/*.liquid`, bắt buộc dọn sạch key cũ tương ứng trong `templates/**/*.json` và `sections/*-group.json` ở cùng PR để không gãy check `ValidSettingsKey`.
 - **Resource & Metaobject settings lưu handle thuần, không lưu GID**:
   - `collection`, `product`, `page`, `blog` nhận handle (không nhận `gid://shopify/...`).
   - `metaobject_list` nhận mảng `["entry-handle", ...]` (không viết `type.handle` hay `type/handle`), và không hỗ trợ thuộc tính `visible_if`.

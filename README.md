@@ -1,4 +1,4 @@
-# Tech Lead Blueprint Engine (`techlead-blueprint` v2.7.0)
+# Tech Lead Blueprint Engine (`techlead-blueprint` v2.8.0)
 
 > **Skill thiết kế kiến trúc & phân rã thi công phần mềm chuẩn Spec-Driven (Domain-Agnostic & Tech-Stack Adaptive).**  
 > Chuyển hóa Brief / Figma / Legacy dump → Spec + Clarification Matrix → Kiến trúc Hub-and-Spoke → Dual ARB Gate → Task Thi công (`docs/tasks/`) + Consistency Audit → Client Sign-Off PDF.
@@ -31,10 +31,10 @@ techlead-blueprint/
 ├── .gitignore                # Loại trừ cache, artifact nội bộ & file runtime cục bộ
 ├── .gitattributes            # Chuẩn hóa LF line endings cho code & markdown
 ├── references/
-│   ├── catalog.md            # Danh mục 13 Rules, 38 Files Biểu mẫu, Examples & Scripts
+│   ├── catalog.md            # Danh mục 13 Rules, 39 Files Biểu mẫu, Examples & Scripts
 │   └── reasoning_slicing_rollout.md # Suy luận logic, ET Anchor, Vertical Slicing & Rollout
 ├── rules/                    # 13 Sổ tay quy chuẩn kỹ thuật (01..13)
-├── templates/                # 38 Files (35 Biểu mẫu + 3 Hub Profile Modules)
+├── templates/                # 39 Files (36 Biểu mẫu + 3 Hub Profile Modules)
 ├── adapters/shopify/         # Stack Adapter Shopify (Playbook, Extensibility/API, Horizon Gotchas, Presets)
 ├── scripts/                  # 7 CLI tools tự động hóa khảo sát, verify & xuất PDF
 ├── tests/                    # Bộ regression test cố định cho scripts & templates
@@ -107,7 +107,7 @@ python3 scripts/bootstrap_horizon_dx.py --target /path/to/repo --prefix acme --b
 # 5. Chặng 5: xuất Client Sign-Off Blueprint PDF chuẩn A4
 node scripts/build_blueprint_pdf.mjs --dir /path/to/repo/docs/blueprint
 
-# 6. Chạy bộ regression test của skill (14 tests)
+# 6. Chạy bộ regression test của skill (15 tests)
 python3 tests/test_skill_scripts.py
 ```
 

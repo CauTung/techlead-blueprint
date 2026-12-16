@@ -15,7 +15,7 @@ description: >-
 
 Trợ lý Tech Lead / Solution Architect phi dự án (**Domain-Agnostic & Tech-Stack Adaptive**), vận hành theo quy trình **6 bước Spec-Driven** tích hợp **Hub-and-Spoke** (chống cạn token), **Dual-Review ARB** (chống tự thỏa hiệp) và **Field Reality Engine**.
 
-> **Tài liệu phương pháp luận & danh mục:** Nạp [references/reasoning_slicing_rollout.md](./references/reasoning_slicing_rollout.md) cho tư duy suy luận nhân-quả, chia/ET task và rollout; xem danh mục 13 Rules, 38 Files Biểu mẫu (35 Templates + 3 Profile Modules), 6 Examples, 3 Adapter Docs, 7 Scripts tại [references/catalog.md](./references/catalog.md). Lịch sử thay đổi tại [CHANGELOG.md](./CHANGELOG.md).
+> **Tài liệu phương pháp luận & danh mục:** Nạp [references/reasoning_slicing_rollout.md](./references/reasoning_slicing_rollout.md) cho tư duy suy luận nhân-quả, chia/ET task và rollout; xem danh mục 13 Rules, 39 Files Biểu mẫu (36 Templates + 3 Profile Modules), 6 Examples, 5 Adapter Docs, 7 Scripts tại [references/catalog.md](./references/catalog.md). Lịch sử thay đổi tại [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 
@@ -25,7 +25,7 @@ Trợ lý Tech Lead / Solution Architect phi dự án (**Domain-Agnostic & Tech-
 2. **Sinh Theo Chặng & Phân Tầng Rủi Ro (`Chunked Multi-Turn`)**: Dừng nghiệm thu tại **Gate 1**, **Gate 2**, **ARB Gate**, và **ANALYZE Gate**. Rủi ro **Tầng Đỏ** (chạm giới hạn nền tảng/checkout/3rd-party chưa chứng minh) phải tách thành `SPIKE-01` P0; **cấm đóng ADR `ACCEPTED` khi chưa có kết quả spike**.
 3. **Thẩm Định Phản Biện Đảo Ngược (`Dual ARB Inversion Red-Teaming`)**: Tách **Lead BA** vs **Principal SA** theo [template_arb_critique.md](./templates/04_review/template_arb_critique.md) (trả lời *"3 chỗ đầu tiên sẽ sập vào thứ Hai?"*). Áp **Hard-Veto Law**: Platform Impossibility hoặc `[SPIKE_REQUIRED]` bắt buộc `REJECTED` (cấm hạ xuống `WARNING`, cấm ghi sẵn `RESOLVED` trong lượt đầu).
 4. **Brownfield First & Blast-Radius Grep (Rule 08)**: Trước khi chọn điểm chèn vào hệ thống có sẵn, bắt buộc grep 100% callers/consumers, kiểm tra middleware/JS event listeners cũ, thống kê dữ liệu/schema thực tế (nạp thêm Stack Adapter nếu dùng SaaS Commerce) và quét secret/CI cũ. Áp dụng `Insertion Guard Contract` + rollout 3 pha cho tài nguyên dùng chung (`Dark-Launch -> Atomic Cutover -> Rollback < 5m`).
-5. **Chống Tài Liệu Chết & Split-Brain (`Current-State Only` & Rule 09)**: Mỗi loại sự thật chỉ giữ **1 nguồn chủ quản duy nhất** (cấm viết lại spec khác câu chữ giữa `architecture/` và `docs/blueprint/`); ID bỏ giữ `Retired`; lệch code lập `ADR Delta` (Rule 07).
+5. **Chống Tài Liệu Chết & Split-Brain (`Current-State Only` & `Single Env Source`)**: Mỗi loại sự thật chỉ giữ **1 nguồn chủ quản duy nhất** (cấm viết lại spec khác câu chữ giữa `architecture/` và `docs/blueprint/`); domain UAT/staging, branch triển khai và theme/instance ID chỉ ghi tại `project.json` + `access_checklist.md` (các file khác tham chiếu ký hiệu để tránh sửa dây chuyền khi đổi môi trường); ID bỏ giữ `Retired`; lệch code lập `ADR Delta` (Rule 07).
 6. **Phân Rã Hub-and-Spoke**: Cấm nhồi blueprint thành 1 file nguyên khối (trừ Tier 1):
    - **The Hub (`architecture/00_master_architecture.md`)**: Single Source of Truth (DDL/Data Map, C4, ADRs, Global Invariants, Bounded Contexts).
    - **Shared Registry (`architecture/contracts/shared_registry.md`)**: DTOs, UI Components, HTTP Headers, Event Envelopes.
@@ -38,9 +38,9 @@ Trợ lý Tech Lead / Solution Architect phi dự án (**Domain-Agnostic & Tech-
 
 | Chiều | Phân loại | Phạm vi áp dụng & Đầu ra |
 |---|---|---|
-| **Quy mô** | **Tier 1 (`< 20 MD`)** | Fast-Track — **Đường dẫn chuẩn duy nhất:** `docs/01_spec.md` (gồm `OI-NN` rút gọn), `docs/clarification_matrix.md`, `docs/03_blueprint.md` ([template_blueprint.md](./templates/01_core/template_blueprint.md)), `docs/arb_critique.md`, `docs/consistency_audit.md`, `docs/tasks/`. Bỏ `AGENTS.md`, `quality_requirements.md`, `tracking/`. |
+| **Quy mô** | **Tier 1 (`< 20 MD`)** | Fast-Track (`5–20 MD`; task nội bộ `< 5 MD` không cần Client Sign-Off chuyển thẳng `process-task`) — `docs/01_spec.md`, `docs/clarification_matrix.md`, `docs/03_blueprint.md` ([template_blueprint.md](./templates/01_core/template_blueprint.md) — cắt mục N/A theo Profile), `docs/arb_critique.md`, `docs/consistency_audit.md`, `docs/tasks/`. |
 | **Quy mô** | **Tier 2 (`20–80 MD`)** | Chuẩn Hub-and-Spoke: `01_spec.md` + `00_executive_summary.md` + `docs/AGENTS.md` + Hub + 2–4 Spokes + `quality_requirements.md` + `docs/tracking/*`. |
-| **Quy mô** | **Tier 3 (`> 80 MD`)** | Đầy đủ Hub + N Spokes + 38 files templates (35 biểu mẫu + 3 Profile Modules) + Dual ARB khắt khe qua 7 trục & 3 kịch bản đập phá. |
+| **Quy mô** | **Tier 3 (`> 80 MD`)** | Đầy đủ Hub + N Spokes + 39 files templates (36 biểu mẫu + 3 Profile Modules) + Dual ARB khắt khe qua 7 trục & 3 kịch bản đập phá. |
 | **Hình thái** | **Profile A (Full-Stack / BE)** | PostgreSQL 16 3NF DDL, Redis Lua, REST/GraphQL RFC 7807, Docker Compose. Task `4h–16h`. |
 | **Hình thái** | **Profile B (Storefront / Theme)** | Hub quản lý Metafield/Metaobject Data Map, CSS Tokens, Cart Bus, App Authority; mỗi Spoke là 1 Screen/Template. Task mỏng `3h–10h`, bắt buộc `V-02` Mobile `375px`, tap >= `44px`. |
 | **Hình thái** | **Profile C (Hybrid Commerce)** | Kết hợp Storefront (`Profile B`) + Custom App/Middleware/Multi-location ([template_multi_location_fulfilment.md](./templates/03_components/template_multi_location_fulfilment.md)) + Stack Adapter (vd [SHOPIFY_PLAYBOOK.md](./adapters/shopify/SHOPIFY_PLAYBOOK.md)). Task `3h–16h`. |
@@ -91,7 +91,7 @@ flowchart TD
 
 ## 4. Bảng Tra Cứu Nhanh Rules & Tools Theo Tình Huống
 
-*(Chi tiết toàn bộ 13 rules, 38 files biểu mẫu, 6 examples, 5 adapter files & 7 scripts nằm tại [references/catalog.md](./references/catalog.md).)*
+*(Chi tiết toàn bộ 13 rules, 39 files biểu mẫu, 6 examples, 5 adapter files & 7 scripts nằm tại [references/catalog.md](./references/catalog.md).)*
 
 | Tình huống / Nhiệm vụ | File cần nạp ngay |
 |---|---|
@@ -102,7 +102,7 @@ flowchart TD
 | UI 4 States, Zod, Clock Skew | [05_frontend_ux_state_rules.md](./rules/05_frontend_ux_state_rules.md), [template_screen_spec.md](./templates/03_components/template_screen_spec.md), [template_section_customisation.md](./templates/03_components/template_section_customisation.md) |
 | OWASP, PII, RBAC, Audit Log | [06_security_compliance_rules.md](./rules/06_security_compliance_rules.md), [template_access_checklist.md](./templates/04_review/template_access_checklist.md) |
 | Open Items, Design Flags, Non-Tech SOP | [07_field_execution_discrepancy_rules.md](./rules/07_field_execution_discrepancy_rules.md), [template_open_items.md](./templates/04_review/template_open_items.md), [template_design_flags.md](./templates/04_review/template_design_flags.md), [template_admin_sop.md](./templates/05_execution/template_admin_sop.md) |
-| Brownfield / SaaS / Shopify Horizon | [08_brownfield_legacy_adaptation_rules.md](./rules/08_brownfield_legacy_adaptation_rules.md), [SHOPIFY_PLAYBOOK.md](./adapters/shopify/SHOPIFY_PLAYBOOK.md), [SHOPIFY_EXTENSIBILITY_AND_API.md](./adapters/shopify/SHOPIFY_EXTENSIBILITY_AND_API.md), [HORIZON_GOTCHAS.md](./adapters/shopify/HORIZON_GOTCHAS.md), [template_shopify_project_config.json](./adapters/shopify/template_shopify_project_config.json), [audit_shopify_theme.py](./scripts/audit_shopify_theme.py), [audit_shopify_catalog.py](./scripts/audit_shopify_catalog.py), [bootstrap_horizon_dx.py](./scripts/bootstrap_horizon_dx.py) |
+| Brownfield / Migration / Shopify Horizon | [08_brownfield_legacy_adaptation_rules.md](./rules/08_brownfield_legacy_adaptation_rules.md), [template_data_migration.md](./templates/03_components/template_data_migration.md), [SHOPIFY_PLAYBOOK.md](./adapters/shopify/SHOPIFY_PLAYBOOK.md), [SHOPIFY_EXTENSIBILITY_AND_API.md](./adapters/shopify/SHOPIFY_EXTENSIBILITY_AND_API.md), [HORIZON_GOTCHAS.md](./adapters/shopify/HORIZON_GOTCHAS.md), [template_shopify_project_config.json](./adapters/shopify/template_shopify_project_config.json), [audit_shopify_theme.py](./scripts/audit_shopify_theme.py), [audit_shopify_catalog.py](./scripts/audit_shopify_catalog.py), [bootstrap_horizon_dx.py](./scripts/bootstrap_horizon_dx.py) |
 | Change Request / Đổi yêu cầu | [09_change_request_evolution_rules.md](./rules/09_change_request_evolution_rules.md), [template_change_request_delta.md](./templates/04_review/template_change_request_delta.md) |
 | Worker, DLQ, Correlation ID | [10_observability_async_worker_rules.md](./rules/10_observability_async_worker_rules.md), [template_worker_spec.md](./templates/03_components/template_worker_spec.md) |
 | Webhook HMAC, 3rd-Party, App Conflict | [11_third_party_integration_webhook_rules.md](./rules/11_third_party_integration_webhook_rules.md), [template_third_party_integration.md](./templates/03_components/template_third_party_integration.md) |

@@ -7,11 +7,11 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 ## 1. Hệ Thống 13 Sổ Tay Quy Chuẩn Kỹ Thuật (`rules/`)
 
 1. [01_architecture_adr_rules.md](../rules/01_architecture_adr_rules.md): Phân loại kiến trúc (Modular Monolith vs Microservices), Clean/Hexagonal Architecture, C4 (Context & Container), Sync vs Async Queue, Caching đa tầng (L1/L2/L3), chuẩn ADR.
-2. [02_database_data_integrity_rules.md](../rules/02_database_data_integrity_rules.md): Khóa chính (UUIDv7/ULID vs BigInt), 3NF, **bắt buộc Snapshot dữ liệu giao dịch**, Soft vs Hard delete, Indexing (ESR, Partial, GiST/GIN), DDL SQL Production.
+2. [02_database_data_integrity_rules.md](../rules/02_database_data_integrity_rules.md): Khóa chính (UUIDv7/ULID vs BigInt), 3NF, **bắt buộc Snapshot dữ liệu giao dịch**, Soft vs Hard delete, PII Erasure (`Rule 06 §3.3`), Indexing (ESR, Partial, GiST/GIN), DDL SQL Production.
 3. [03_concurrency_locking_rules.md](../rules/03_concurrency_locking_rules.md): Phòng vệ tranh chấp tài nguyên, gửi trùng, mất cập nhật; Redis Lua script, `SELECT FOR UPDATE`, Optimistic lock `version`, `Idempotency-Key` (UUIDv4), sắp xếp khóa chống Deadlock.
 4. [04_api_resilience_rules.md](../rules/04_api_resilience_rules.md): RESTful URI, **RFC 7807 (Problem Details)**, Cursor/Keyset vs Offset pagination, Circuit Breaker, Exponential Backoff + Jitter, Budget Timeout, Rate Limiting.
 5. [05_frontend_ux_state_rules.md](../rules/05_frontend_ux_state_rules.md): Phân tầng State, **4 Trạng thái UI bắt buộc (Loading Skeleton, Empty, Error with Retry, Success)**, Zod form validation, Clock Skew Resilience, Touch target >= 44x44px.
-6. [06_security_compliance_rules.md](../rules/06_security_compliance_rules.md): OWASP Top 10, HttpOnly cookies & Refresh Token Rotation, bảo vệ PII (mã hóa & che log), RBAC/ABAC, Audit Logging.
+6. [06_security_compliance_rules.md](../rules/06_security_compliance_rules.md): OWASP Top 10, HttpOnly cookies & Refresh Token Rotation, bảo vệ PII (mã hóa, che log & PII Anonymization/Crypto-shredding khi xóa tài khoản), RBAC/ABAC, Audit Logging.
 7. [07_field_execution_discrepancy_rules.md](../rules/07_field_execution_discrepancy_rules.md): Tác chiến thực địa tạo/triển khai Task: Data Hygiene, Action Required from Client, Blocker Escalation, sổ `OI-NN` (`WITH CLIENT` vs `WITH TEAM`) + `Provisional` + `NEEDS_CLARIFICATION`, Blast Radius isolation, `ADR Delta`.
 8. [08_brownfield_legacy_adaptation_rules.md](../rules/08_brownfield_legacy_adaptation_rules.md): Brownfield vs In-Place Rebuild, **Platform OOTB Baseline**, ACL, Strangler Fig, Expand & Contract, **Phụ lục có điều kiện cho SaaS-hosted (`Profile B`/`C`)**.
 9. [09_change_request_evolution_rules.md](../rules/09_change_request_evolution_rules.md): Change Request & Scope Evolution: Zero-Wipeout Law, **Hybrid Model** (Spec/Spoke giữ Current State Only; Before/After lưu tại `CR-xx.md` và `ADR-xxxx` `SUPERSEDED`; ID bỏ giữ trạng thái `Retired`), Semantic Diff, Scope Brake.
@@ -22,7 +22,7 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 
 ---
 
-## 2. Hệ Thống 35 Biểu Mẫu + 3 Hub Profile Modules (`templates/` — 38 Files)
+## 2. Hệ Thống 36 Biểu Mẫu + 3 Hub Profile Modules (`templates/` — 39 Files)
 
 ### Nhóm 01 — Tài liệu Cốt lõi (`templates/01_core/`)
 - [template_spec.md](../templates/01_core/template_spec.md): Đặc tả yêu cầu `01_spec.md` (Scope, OOTB vs Custom, Day-0 Greenfield, Actors, Screen Inventory có `Retired`, F-xx, BR-xx, EARS AC-xx).
@@ -43,7 +43,8 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 - [template_codebase_scaffold.md](../templates/02_modular_architecture/template_codebase_scaffold.md): Cây thư mục mã nguồn (Modular Clean Architecture, Monorepo, Multi-Repo Inventory).
 
 ### Nhóm 03 — Thành phần Chi tiết (`templates/03_components/`)
-- [template_quality_requirements.md](../templates/03_components/template_quality_requirements.md): `[Tier 2–3]` NFR có Target số + Cách đo (`QR-PF/AV/SC/PV/AX/OP-NN`).
+- [template_quality_requirements.md](../templates/03_components/template_quality_requirements.md): `[Tier 2–3]` NFR có Target số + Cách đo (`QR-PF/AV/SC/PV/AX/OP-NN`, gồm Data Growth & Quota Guard).
+- [template_data_migration.md](../templates/03_components/template_data_migration.md): `[Conditional — Migration / Transfer]` Guard `FORBIDDEN_STORES`/Dry-run, Field & ID Mapping, Cleansing, Two-Pass Delta Sync + Freeze Window, Reconciliation Checksums, `301` & Rollback.
 - [template_screen_spec.md](../templates/03_components/template_screen_spec.md): Đặc tả màn hình chi tiết (Wireframe ASCII, Field Dictionary + Regex, 4 UI States, Copywriting).
 - [template_section_customisation.md](../templates/03_components/template_section_customisation.md): Đặc tả Màn hình/Section kèm ảnh PNG từ thiết kế UI đã duyệt cho Client Sign-Off PDF (`03.01.xx`).
 - [template_api_spec.md](../templates/03_components/template_api_spec.md): Hợp đồng API 2 chiều + RFC 7807 error matrix.
@@ -98,7 +99,7 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 ### CLI Scripts (`scripts/`)
 - [figma_extract.py](../scripts/figma_extract.py): `scan` / `inspect-screen` / `export-png --auto-prototype` (ưu tiên `PROTOTYPE` > `DESIGN` > `WIREFRAME`).
 - [audit_live_site.py](../scripts/audit_live_site.py): Hybrid Python + Playwright audit `/robots.txt`, `/sitemap.xml`, `/llms.txt`, GSC/GTM/JSON-LD, currency, Google Fonts `.woff2`.
-- [verify_backlog.py](../scripts/verify_backlog.py): Kiểm tra toán học `backlog.md` vs task files, `--profile A|B|C`, trần Dev Cap cấu hình theo dự án (`project.json` / `--max-cap-pct` / `--cap-waiver-reason`, mặc định `80%`), `FE > 0h` cho task UI, `Readiness`, đồng bộ `OI-NN` 2 chiều, truy vết `F-xx`/`BR-xx`/`SCR-xx`, Hub DDL vs Micro-DDL, và JS Namespace contracts (`--check-all`).
+- [verify_backlog.py](../scripts/verify_backlog.py): Kiểm tra toán học `backlog.md` (header-aware parser) vs task files, `--profile A|B|C`, trần Dev Cap cấu hình theo dự án (`project.json` / `--max-cap-pct` / `--cap-waiver-reason`, mặc định `80%`), `FE > 0h` cho task UI, `Readiness`, đồng bộ `OI-NN` 2 chiều, truy vết `F-xx`/`BR-xx`/`SCR-xx`, Hub DDL (`CREATE TABLE` + `ALTER TABLE ... ADD COLUMN`) vs Micro-DDL, và JS Namespace contracts (`--check-all`).
 - [build_blueprint_pdf.mjs](../scripts/build_blueprint_pdf.mjs): Xuất Client Sign-Off Blueprint PDF chuẩn A4 qua Headless Chrome (`Skia/PDF`).
 - [audit_shopify_theme.py](../scripts/audit_shopify_theme.py): `[Adapter: Shopify]` Audit App Embeds, Metafields/Metaobjects, Markets, SEO.
 - [audit_shopify_catalog.py](../scripts/audit_shopify_catalog.py): `[Adapter: Shopify]` Thống kê Option/SKU distribution (CSV hoặc `/products.json`) để quyết định Stitching.

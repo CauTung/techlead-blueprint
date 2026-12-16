@@ -37,6 +37,9 @@ Tài liệu này định nghĩa các quy tắc bất biến khi thiết kế Mô
 2. **Hard Delete (`DELETE FROM ...`)**:
    * Chỉ áp dụng cho: Dữ liệu tạm thời (Temporary holds / locks đã hết hạn), Log rác sau thời hạn lưu trữ (Data retention cleanup), Verification OTP tokens đã hết hạn.
 
+3. **Xóa Dữ liệu Cá nhân theo Pháp lý (PII Erasure vs Snapshots & `ON DELETE RESTRICT`)**:
+   * Khi người dùng yêu cầu xóa tài khoản (`QR-PV-02`), **CẤM `DELETE`** các bản ghi giao dịch/hóa đơn đang gắn `ON DELETE RESTRICT`. Phải giữ nguyên bản ghi kế toán (`amount`, `tax`, `currency`, `items`, `created_at`) và thực hiện **Anonymization hoặc Crypto-shredding** các trường PII theo chuẩn tại [Rule 06 §3.3](./06_security_compliance_rules.md#3-bảo-vệ-dữ-liệu-cá-nhân-pii-protection--che-giấu-log).
+
 ---
 
 ## 4. CHIẾN LƯỢC ĐÁNH CHỈ MỤC (INDEXING STRATEGY)
