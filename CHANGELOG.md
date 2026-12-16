@@ -1,5 +1,12 @@
 # Changelog — `techlead-blueprint`
 
+## `v2.8.1` — `2026-12-16`
+- **Dev-Operational `AGENTS.md` & Automated Horizon Conventions Gate (Học hỏi từ `3WM-horizon` & `kalieda`):**
+  - Nâng cấp [templates/01_core/template_project_agents_md.md](./templates/01_core/template_project_agents_md.md): bổ sung khối **Dev Operational Guardrails** (`prefix` vs `codePrefix`, OOTB vs Custom Scope Boundary, Vendor/App Hooks, Protected Files Blacklist, Quality Gate), chuẩn hóa **Code Comments = Current State Only**, và **Pragmatic Dev Doc-Sync Rule** (dev ticket hằng ngày chỉ bắt buộc update `.md` có CI/guardrail như `HORIZON-VENDOR-DELTA.md` hoặc `ADR Delta` khi đổi kiến trúc).
+  - Cập nhật [rules/09_change_request_evolution_rules.md](./rules/09_change_request_evolution_rules.md) (§1.3): đồng bộ nguyên tắc *Code Comments = Current State Only* (lịch sử quyết định lưu tại `ADR-NNNN` / `CR-xx`).
+  - Nâng cấp [scripts/bootstrap_horizon_dx.py](./scripts/bootstrap_horizon_dx.py): sinh thêm `scripts/check-horizon-conventions.py` (tích hợp vào `.husky/pre-commit`, `.husky/scripts/validate-push.sh`, `.github/workflows/ci-pr.yml` và `package.json` `horizon:conventions` / `quality`) kiểm tra `<prefix>-*` / `_{prefix}-*` (`!important`, `<style>`, `| within: collection`, `for ... in section.blocks`, `{% doc %}` trong `sections/`, `url` default, `range > 100` steps, `name > 25` chars, `connectedCallback`/`addEventListener` cleanup, hỗ trợ `lint-allow:`) và cấm `gid://shopify/` trong `templates/**/*.json` / `sections/*-group.json`.
+  - Đồng bộ [references/catalog.md](./references/catalog.md), [README.md](./README.md), [AGENTS.md](./AGENTS.md) và bổ sung `test_16_horizon_conventions_validator_and_agents_guardrails` vào [tests/test_skill_scripts.py](./tests/test_skill_scripts.py).
+
 ## `v2.8.0` — `2026-12-16`
 - **Web Dev-First Hardening & Data Migration (`template_data_migration.md`, `verify_backlog.py`, `Rule 02/06`, `QR-PF-04/05`, Tier 1 Trim):**
   - Tạo [templates/03_components/template_data_migration.md](./templates/03_components/template_data_migration.md): biểu mẫu chuẩn Web/SaaS Transfer Migration (Fail-Closed `FORBIDDEN_STORES` & Dry-Run `--apply`, Field/ID Mapping, Cleansing, Two-Pass Delta Sync + Freeze Window, Reconciliation Checksums, `301` & Rollback).

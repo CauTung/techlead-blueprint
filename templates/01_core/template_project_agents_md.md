@@ -23,18 +23,26 @@ Before working on this project:
 10. **Confidentiality & relative links.** Never include local filesystem paths (`/var/www/...`, `/home/...`, `file:///...`) or external/unrelated client project names inside repository files. Use relative links (`./...`, `../...`) between docs.
 11. **Project team terminology.** Follow project roles defined in root `AGENTS.md` (e.g. `Project Lead` + `PM`, PM tool `ClickUp` / `Jira`) consistently across specs, tasks, and commit rules.
 
+## Dev Operational Guardrails
+
+1. **Prefix Conventions (`prefix` vs `codePrefix`):** Read `project.json` first. New theme/module files use `<prefix>-*` (`_<prefix>-*` for private/internal files); CSS classes, custom-element tags, JS globals, and setting IDs use `<codePrefix>` (must start with a letter, even if `prefix` starts with a digit).
+2. **Scope Boundary & Vendor Hooks:** Build custom UI only on `<CUSTOM_SCREENS_OR_SURFACES>` (`01_spec.md` §2.3); keep `<OOTB_BASELINE_SURFACES>` on platform OOTB settings. Preserve third-party/app integration hooks (`<VENDOR_HOOKS_OR_DATA_ATTRS>`) and never duplicate Admin-configured app behavior in theme/custom code.
+3. **Protected Files & Staging Discipline:** Never run `git add`/`commit`/`push` automatically. Never stage `tasks/`, `AGENTS.md`, `.env*`, `.browser/`, or runtime store config (`<PROTECTED_FILES_LIST>`). Work on `<TASK_ID>-<slug>` and deploy staging via buffer branches/PRs (`--nodelete`, never overwrite live store settings).
+4. **Quality Gate:** Run `<QUALITY_GATE_CMD>` (e.g. `npm run quality` / test suite) before commit/PR.
+
 ## Writing & Sync Rules
 
-1. **Current state only.** `01_spec.md`, `00_master_architecture.md`, and `domains/*.md` describe active behaviour only. Do not leave `[SUPERSEDED]` or obsolete prose inline where AI coding agents can misread it; keep before/after history in `docs/change_requests/CR-xx-*.md` and mark superseded ADRs as `SUPERSEDED` while creating a new ADR.
+1. **Current state only (Docs & Code Comments).** `01_spec.md`, `00_master_architecture.md`, and `domains/*.md` describe active behaviour only. Code comments also describe only what the code does now and why; dates, ticket IDs, decision owners, and rejected alternatives live in `docs/architecture/decisions/ADR-NNNN-*.md` (or `docs/decisions.md`) and `docs/change_requests/CR-xx-*.md`, while superseded ADRs are marked `SUPERSEDED`.
 2. **One home per fact, link everywhere else.** Business rules live in `01_spec.md` §6 (or `platform_business_rules.md`), NFRs in `architecture/quality_requirements.md`, open items in `docs/tracking/open_items.md`, and operating costs in one infrastructure section. **Single Env Source:** Keep mutable environment hosts, store domains, deploy branches, and theme/instance IDs in `project.json` and `docs/tracking/access_checklist.md` only — reference `project.json` symbolically across Spec, Hub, Spokes, and task files to avoid 20-file domino edits when UAT/staging targets change. Other files cite by ID.
-3. **Open items & Provisional behaviour.** Register every undecided item once in `docs/tracking/open_items.md` as `OI-NN` (with Owner, Done When, Status). Affected specs state `Provisional: <current behaviour> (OI-NN)` — never invent values to close a gap.
-4. **Cross-Doc Sync Matrix.** Whenever a shared fact changes, update every synchronized projection in the same turn:
+3. **Pragmatic Dev Doc-Sync Rule.** During routine sprint tickets, developers are only required to update `.md` files enforced by CI/guardrails (such as `docs/HORIZON-VENDOR-DELTA.md` when touching upstream vendor files) or log an `ADR Delta` / `CR-xx` when changing architecture or contracts — do not block small bugfix PRs on rewriting full spec prose.
+4. **Open items & Provisional behaviour.** Register every undecided item once in `docs/tracking/open_items.md` as `OI-NN` (with Owner, Done When, Status). Affected specs state `Provisional: <current behaviour> (OI-NN)` — never invent values to close a gap.
+5. **Cross-Doc Sync Matrix.** Whenever a shared fact changes, update every synchronized projection in the same turn:
    - `OI-NN` status / count changes in `docs/tracking/open_items.md` -> sync `docs/00_executive_summary.md` & Client Blueprint Open Items (`docs/blueprint/09-open-items.md` or `08-open-items.md`).
    - Screen Media/Aspect ratios or Section structure changes in `docs/blueprint/03.01.xx-*.md` -> sync `docs/01_spec.md` Media Matrix & Domain Spokes (`docs/architecture/domains/*.md`) & Task Scope (`docs/tasks/`).
    - Task hours/status changes in `docs/tasks/*.md` -> sync `docs/tasks/backlog.md` and run `verify_backlog.py --backlog docs/tasks/backlog.md --profile <A|B|C> --check-all` *(or `verify_backlog.py --docs-root docs --check-hygiene --check-sync` for doc-only checks)*.
-5. **Immutable IDs.** Screen IDs (`SCR-NN` or `<AREA>-NN`), Business Rule IDs (`BR-*`), Quality IDs (`QR-*`), `OI-NN`, `DF-NN`, `R-NN`, and `ADR-NNNN` are never renumbered or reused. Dropped items stay listed as `Retired`.
-6. **Client decision provenance.** Record date, channel, and whether a client decision is `Written` or `Verbal (written confirmation pending)`.
-7. **Downstream stale check.** When an approved change or implementation updates documented behaviour:
+6. **Immutable IDs.** Screen IDs (`SCR-NN` or `<AREA>-NN`), Business Rule IDs (`BR-*`), Quality IDs (`QR-*`), `OI-NN`, `DF-NN`, `R-NN`, and `ADR-NNNN` are never renumbered or reused. Dropped items stay listed as `Retired`.
+7. **Client decision provenance.** Record date, channel, and whether a client decision is `Written` or `Verbal (written confirmation pending)`.
+8. **Downstream stale check.** When an approved change or implementation updates documented behaviour:
    - Update the affected `01_spec.md` / `domains/*.md` / `architecture/00_master_architecture.md`, add an ADR if architectural, and log the delta in `docs/change_requests/`.
    - **List all downstream files in source-code or testing repositories that become stale** and notify the user; do not edit other repositories without explicit confirmation.
 

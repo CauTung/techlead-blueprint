@@ -17,6 +17,7 @@ Tài liệu này định nghĩa các quy chuẩn bắt buộc mà Tech Lead / AI
 
 3. **Truy Vết Bằng Chứng Lịch Sử Theo Mô Hình Hybrid (Current-State Spec + Before/After CR History)**:
    * **Tài liệu hiện hành (`01_spec.md`, `00_master_architecture.md`, `domains/*.md`) chỉ mô tả trạng thái hiện tại (Current State Only)**: Không để khối văn bản chết `[SUPERSEDED]` / `[DEPRECATED]` nằm lẫn trong spec/spoke để tránh AI Coding Agent đọc nhầm và code sai logic cũ.
+   * **Code Comments = Current State Only**: Comment trong mã nguồn chỉ mô tả logic hiện hành và lý do kỹ thuật tại chỗ; ngày chốt, người quyết định, mã ticket và phương án bị loại bỏ lưu tại `ADR-NNNN` / `CR-xx`. Dev làm ticket hằng ngày chỉ bắt buộc cập nhật `.md` khi chạm gate tự động (vd `HORIZON-VENDOR-DELTA.md`) hoặc phát sinh `ADR Delta` / đổi hợp đồng.
    * **Lịch sử Before/After & Lý do thay đổi** được lưu đầy đủ tại `docs/change_requests/CR-xx-<slug>.md` (cho khách hàng/PM duyệt CR) và trong các hồ sơ quyết định kiến trúc `ADR-xxxx` (ADR cũ đổi trạng thái thành `SUPERSEDED`, lập ADR mới).
    * Không âm thầm sửa code hoặc sửa blueprint mà không lưu vết vào `CR-xx` và/hoặc `ADR`.
 

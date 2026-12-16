@@ -1,4 +1,4 @@
-# Tech Lead Blueprint Engine (`techlead-blueprint` v2.8.0)
+# Tech Lead Blueprint Engine (`techlead-blueprint` v2.8.1)
 
 > **Skill thiết kế kiến trúc & phân rã thi công phần mềm chuẩn Spec-Driven (Domain-Agnostic & Tech-Stack Adaptive).**  
 > Chuyển hóa Brief / Figma / Legacy dump → Spec + Clarification Matrix → Kiến trúc Hub-and-Spoke → Dual ARB Gate → Task Thi công (`docs/tasks/`) + Consistency Audit → Client Sign-Off PDF.
@@ -107,7 +107,7 @@ python3 scripts/bootstrap_horizon_dx.py --target /path/to/repo --prefix acme --b
 # 5. Chặng 5: xuất Client Sign-Off Blueprint PDF chuẩn A4
 node scripts/build_blueprint_pdf.mjs --dir /path/to/repo/docs/blueprint
 
-# 6. Chạy bộ regression test của skill (15 tests)
+# 6. Chạy bộ regression test của skill (16 tests)
 python3 tests/test_skill_scripts.py
 ```
 

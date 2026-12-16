@@ -44,7 +44,7 @@ python3 -m py_compile scripts/*.py
 node --check scripts/build_blueprint_pdf.mjs
 ```
 
-All 15+ tests in [tests/test_skill_scripts.py](./tests/test_skill_scripts.py) must pass with zero failures or skipped assertions.
+All 16+ tests in [tests/test_skill_scripts.py](./tests/test_skill_scripts.py) must pass with zero failures or skipped assertions.
 
 ---
 

@@ -802,6 +802,96 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
         self.assertIn("config/settings_data.json", hg_txt)
         self.assertIn("templates/**/*.json", bs_txt)
 
+    def test_16_horizon_conventions_validator_and_agents_guardrails(self):
+        # 1. Scaffolded check-horizon-conventions.py catches violations and honors lint-allow
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp)
+            (repo / "config").mkdir()
+            (repo / "sections").mkdir()
+            (repo / "templates").mkdir()
+            (repo / "assets").mkdir()
+            (repo / "config/settings_schema.json").write_text('[{"theme_name": "Horizon"}]', encoding="utf-8")
+            subprocess.run(
+                [
+                    "python3",
+                    str(BOOTSTRAP_HORIZON),
+                    "--target",
+                    str(repo),
+                    "--prefix",
+                    "acme",
+                    "--branch",
+                    "rebuild",
+                    "--with-package-json",
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+            )
+            conv_script = repo / "scripts/check-horizon-conventions.py"
+            self.assertTrue(conv_script.is_file())
+            pkg = json.loads((repo / "package.json").read_text(encoding="utf-8"))
+            self.assertIn("horizon:conventions", pkg["scripts"])
+            self.assertIn("horizon:conventions", pkg["scripts"]["quality"])
+
+            # Bad section + bad JS + bad JSON template GID
+            (repo / "sections/acme-bad.liquid").write_text(
+                "{%- doc -%}bad in section{%- enddoc -%}\n"
+                "{% for block in section.blocks %}{{ block.id }}{% endfor %}\n"
+                "{% schema %}\n"
+                '{"name": "This Name Is Far Longer Than 25 Chars", "settings": [{"id": "bad_range", "type": "range", "min": 0, "max": 200, "step": 1}, {"id": "bad_url", "type": "url", "default": "/"}]}'
+                "\n{% endschema %}\n",
+                encoding="utf-8",
+            )
+            (repo / "assets/acme-bad.js").write_text(
+                "class AcmeEl extends HTMLElement { connectedCallback() { window.addEventListener('resize', () => {}); } }\n",
+                encoding="utf-8",
+            )
+            (repo / "templates/index.json").write_text(
+                '/* auto */\n{"sections":{"s":{"settings":{"item":"gid://shopify/Product/123"}}}}\n',
+                encoding="utf-8",
+            )
+            res_bad = subprocess.run(["python3", str(conv_script)], capture_output=True, text=True)
+            self.assertNotEqual(res_bad.returncode, 0)
+            for err_tok in (
+                "{% doc %}",
+                "section.blocks",
+                "exceeds 25 chars",
+                "steps (> 100 limit)",
+                "must not define 'default'",
+                "connectedCallback without disconnectedCallback",
+                "addEventListener without",
+                "stores GID",
+            ):
+                self.assertIn(err_tok, res_bad.stdout, f"Missing '{err_tok}' in:\n{res_bad.stdout}")
+
+            # Clean files + lint-allow pass
+            (repo / "sections/acme-bad.liquid").write_text(
+                "{%- comment -%}ok{%- endcomment -%}\n"
+                "{% content_for 'blocks' %}\n"
+                "{% stylesheet %}.x { color: red !important; /* lint-allow: important - third party override */ }{% endstylesheet %}\n"
+                "{% schema %}\n"
+                '{"name": "Acme Hero", "settings": [{"id": "acme_gap", "type": "range", "min": 0, "max": 100, "step": 1}]}'
+                "\n{% endschema %}\n",
+                encoding="utf-8",
+            )
+            (repo / "assets/acme-bad.js").write_text(
+                "/* lint-allow: listener - document lifetime */\n"
+                "class AcmeEl extends HTMLElement { connectedCallback() { window.addEventListener('resize', () => {}); } disconnectedCallback() {} }\n",
+                encoding="utf-8",
+            )
+            (repo / "templates/index.json").write_text(
+                '/* auto */\n{"sections":{"s":{"settings":{"item":"handle-only"}}}}\n',
+                encoding="utf-8",
+            )
+            res_ok = subprocess.run(["python3", str(conv_script)], capture_output=True, text=True)
+            self.assertEqual(res_ok.returncode, 0, res_ok.stdout + res_ok.stderr)
+
+        # 2. template_project_agents_md.md & Rule 09 include Dev guardrails & pragmatic doc-sync
+        ag_tpl = (SKILL_ROOT / "templates/01_core/template_project_agents_md.md").read_text(encoding="utf-8")
+        for needle in ("Dev Operational Guardrails", "codePrefix", "Pragmatic Dev Doc-Sync Rule", "Current state only"):
+            self.assertIn(needle, ag_tpl)
+        r09 = (SKILL_ROOT / "rules/09_change_request_evolution_rules.md").read_text(encoding="utf-8")
+        self.assertIn("Code Comments = Current State Only", r09)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

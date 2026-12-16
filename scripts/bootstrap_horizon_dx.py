@@ -9,6 +9,7 @@ Generates parameterized:
   - project.json (and optional package.json via --with-package-json)
   - docs/HORIZON-VENDOR-DELTA.md
   - scripts/check-horizon-guard.sh
+  - scripts/check-horizon-conventions.py
   - .husky/pre-commit, commit-msg, pre-push + .husky/scripts/*
 Does NOT run git add/commit/push — prints clean 2-commit baseline instructions.
 """
@@ -310,9 +311,185 @@ echo "✓ horizon guard"
         overwrite=args.overwrite,
     )
 
+    conventions_script = r'''#!/usr/bin/env python3
+"""
+Horizon Conventions & Schema Validator for custom <prefix>-* / _<prefix>-* files and JSON templates.
+Zero external dependencies (Python 3 stdlib only). Supports /* lint-allow: <token> - <reason> */ markers.
+"""
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SCHEMA_RE = re.compile(r"\{%-?\s*schema\s*-?%\}(.*?)\{%-?\s*endschema\s*-?%\}", re.DOTALL)
+JS_TAG_RE = re.compile(r"\{%-?\s*javascript\s*-?%\}(.*?)\{%-?\s*endjavascript\s*-?%\}", re.DOTALL)
+SETTING_ID_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
+
+
+def strip_jsonc(text: str) -> str:
+    return re.sub(
+        r'"(?:\\.|[^"\\])*"|/\*[\s\S]*?\*/|//[^\n]*',
+        lambda m: m.group(0) if m.group(0).startswith('"') else "",
+        text,
+    )
+
+
+def has_allow(content: str, token: str) -> bool:
+    return bool(re.search(rf"lint-allow:\s*{re.escape(token)}\b", content, re.IGNORECASE))
+
+
+def check_settings_list(rel: str, settings: list, errors: list[str]):
+    for s in settings:
+        if not isinstance(s, dict):
+            continue
+        sid = s.get("id")
+        if isinstance(sid, str) and not SETTING_ID_RE.match(sid):
+            errors.append(f"{rel}: setting id '{sid}' must match ^[a-z][a-z0-9_-]*$")
+        stype = s.get("type")
+        if stype == "url" and "default" in s:
+            errors.append(f"{rel}: url setting '{sid or '?'}' must not define 'default' (Shopify sync rejects it)")
+        if stype == "range":
+            mn, mx, step = s.get("min"), s.get("max"), s.get("step", 1)
+            if isinstance(mn, (int, float)) and isinstance(mx, (int, float)) and isinstance(step, (int, float)) and step > 0:
+                steps = (mx - mn) / step
+                if steps > 100 + 1e-9:
+                    errors.append(f"{rel}: range setting '{sid or '?'}' has {steps:g} steps (> 100 limit)")
+
+
+def scan_for_gid(obj, rel: str, errors: list[str]):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(v, str) and v.startswith("gid://shopify/"):
+                errors.append(f"{rel}: setting '{k}' stores GID '{v}' (use handle instead)")
+            else:
+                scan_for_gid(v, rel, errors)
+    elif isinstance(obj, list):
+        for item in obj:
+            scan_for_gid(item, rel, errors)
+
+
+def main() -> int:
+    pj = ROOT / "project.json"
+    if not pj.exists():
+        print("✗ horizon conventions: missing project.json")
+        return 1
+    prefix = (json.loads(pj.read_text(encoding="utf-8")).get("prefix") or "").strip()
+    if not prefix:
+        print("✗ horizon conventions: project.json missing 'prefix'")
+        return 1
+
+    errors: list[str] = []
+    warnings: list[str] = []
+    files: list[pathlib.Path] = []
+    for folder, patterns in (
+        ("sections", (f"{prefix}-*.liquid",)),
+        ("blocks", (f"{prefix}-*.liquid", f"_{prefix}-*.liquid")),
+        ("snippets", (f"{prefix}-*.liquid",)),
+        ("assets", (f"{prefix}-*.js", f"{prefix}-*.css")),
+    ):
+        d = ROOT / folder
+        if d.exists():
+            for pat in patterns:
+                files.extend(sorted(d.glob(pat)))
+
+    for p in files:
+        rel = p.relative_to(ROOT).as_posix()
+        txt = p.read_text(encoding="utf-8")
+
+        if p.suffix in {".liquid", ".css"}:
+            if "!important" in txt:
+                if has_allow(txt, "important"):
+                    warnings.append(f"{rel}: '!important' allowed via lint-allow")
+                else:
+                    errors.append(f"{rel}: '!important' forbidden (use specificity or lint-allow: important)")
+
+        if p.suffix == ".liquid":
+            if re.search(r"<style[ >]", txt):
+                if has_allow(txt, "style"):
+                    warnings.append(f"{rel}: '<style>' tag allowed via lint-allow")
+                else:
+                    errors.append(f"{rel}: raw '<style>' tag forbidden (use {{% stylesheet %}} / {{% style %}})")
+            if re.search(r"\|\s*within:\s*collection\b", txt):
+                errors.append(f"{rel}: '| within: collection' forbidden (causes duplicate product URLs)")
+            if re.search(r"\bfor\s+\w+\s+in\s+section\.blocks\b", txt) and not has_allow(txt, "block-loop"):
+                errors.append(f"{rel}: 'for ... in section.blocks' forbidden (use {{% content_for 'blocks' %}})")
+            if p.parent.name == "sections" and re.search(r"\{%-?\s*doc\s*-?%\}", txt):
+                errors.append(f"{rel}: '{{% doc %}}' is invalid inside sections/ (use {{% comment %}})")
+
+            for js_blk in JS_TAG_RE.findall(txt):
+                if "announcement-bar" in js_blk and not has_allow(txt, "bundler"):
+                    errors.append(f"{rel}: '{{% javascript %}}' contains 'announcement-bar' bundler-collision string")
+
+            sm = SCHEMA_RE.search(txt)
+            if sm:
+                try:
+                    schema = json.loads(sm.group(1))
+                except json.JSONDecodeError as exc:
+                    errors.append(f"{rel}: invalid schema JSON ({exc})")
+                    schema = None
+                if isinstance(schema, dict):
+                    name = schema.get("name")
+                    if isinstance(name, str) and not name.startswith("t:") and len(name) > 25:
+                        errors.append(f"{rel}: schema name '{name}' exceeds 25 chars ({len(name)})")
+                    if isinstance(schema.get("settings"), list):
+                        check_settings_list(rel, schema["settings"], errors)
+                    for blk in schema.get("blocks") or []:
+                        if isinstance(blk, dict) and isinstance(blk.get("settings"), list):
+                            check_settings_list(rel, blk["settings"], errors)
+
+        if p.suffix == ".js" or "{% javascript" in txt or "<script" in txt:
+            if "connectedCallback" in txt and "disconnectedCallback" not in txt and not has_allow(txt, "lifecycle"):
+                errors.append(f"{rel}: connectedCallback without disconnectedCallback (or lint-allow: lifecycle)")
+            if "addEventListener" in txt:
+                has_cleanup = any(tok in txt for tok in ("removeEventListener", "AbortController", "{ signal", "{signal"))
+                if not has_cleanup:
+                    if has_allow(txt, "listener"):
+                        warnings.append(f"{rel}: addEventListener without cleanup allowed via lint-allow")
+                    else:
+                        errors.append(f"{rel}: addEventListener without removeEventListener/AbortController (or lint-allow: listener)")
+
+    json_targets: list[pathlib.Path] = []
+    tdir = ROOT / "templates"
+    if tdir.exists():
+        json_targets.extend(sorted(tdir.rglob("*.json")))
+    sdir = ROOT / "sections"
+    if sdir.exists():
+        json_targets.extend(sorted(sdir.glob("*-group.json")))
+
+    for jp in json_targets:
+        rel = jp.relative_to(ROOT).as_posix()
+        try:
+            data = json.loads(strip_jsonc(jp.read_text(encoding="utf-8")))
+        except Exception as exc:
+            errors.append(f"{rel}: invalid JSON template ({exc})")
+            continue
+        scan_for_gid(data, rel, errors)
+
+    for w in warnings:
+        print(f"! {w}")
+    if errors:
+        print("✗ horizon conventions failed:")
+        for e in errors:
+            print(f"  - {e}")
+        return 1
+    print(f"✓ horizon conventions ({len(files)} custom file(s), {len(json_targets)} JSON template(s))")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+    write_file(
+        root / "scripts/check-horizon-conventions.py",
+        conventions_script,
+        executable=True,
+        overwrite=args.overwrite,
+    )
+
     write_file(
         root / ".husky/pre-commit",
-        'sh "$(dirname "$0")/scripts/validate-pre-commit.sh" || exit 1\nbash "$(dirname "$0")/../scripts/check-horizon-guard.sh" || exit 1\nif [ -f package.json ] && grep -q \'"lint-staged"\' package.json; then\n  npx lint-staged\nfi\n',
+        'sh "$(dirname "$0")/scripts/validate-pre-commit.sh" || exit 1\nbash "$(dirname "$0")/../scripts/check-horizon-guard.sh" || exit 1\nif [ -f scripts/check-horizon-conventions.py ]; then\n  python3 scripts/check-horizon-conventions.py || exit 1\nfi\nif [ -f package.json ] && grep -q \'"lint-staged"\' package.json; then\n  npx lint-staged\nfi\n',
         executable=True,
         overwrite=args.overwrite,
     )
@@ -415,6 +592,9 @@ done
 
 if [ -f scripts/check-horizon-guard.sh ]; then
   bash scripts/check-horizon-guard.sh || exit 1
+fi
+if [ -f scripts/check-horizon-conventions.py ]; then
+  python3 scripts/check-horizon-conventions.py || exit 1
 fi
 if [ -f package.json ] && grep -q '"quality"' package.json; then
   if [ -d node_modules ]; then
@@ -650,6 +830,9 @@ jobs:
             npm run horizon:guard
           fi
 
+      - name: Horizon Conventions & Schema Check
+        run: npm run horizon:conventions
+
       - name: Write job summary
         if: always()
         run: |
@@ -682,7 +865,8 @@ jobs:
                 "lint:fix": f'eslint --no-error-on-unmatched-pattern "assets/{prefix}-*.js" --fix',
                 "theme:check": "shopify theme check",
                 "horizon:guard": "bash scripts/check-horizon-guard.sh",
-                "quality": "npm run lint && npm run format:check && npm run theme:check && npm run horizon:guard",
+                "horizon:conventions": "python3 scripts/check-horizon-conventions.py",
+                "quality": "npm run lint && npm run format:check && npm run theme:check && npm run horizon:guard && npm run horizon:conventions",
             },
             "devDependencies": {
                 "@shopify/eslint-plugin": "^50.0.0",
