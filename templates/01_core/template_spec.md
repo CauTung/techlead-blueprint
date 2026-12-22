@@ -57,6 +57,14 @@
 | `<vd: Header, Cart, Account, Search, Static Pages>` | `OOTB Config Only` | Chỉ dùng Theme/Platform Settings | Đòi layout/animation mới ngoài Settings = **CR** |
 | `<vd: Custom Checkout / ERP Middleware>` | `Out of Scope` *(hoặc nêu rõ nếu In-Scope)* | `—` | Phát sinh ngoài brief = **CR riêng** |
 
+#### 2.3.1. Đối Soát Thay Đổi Phạm Vi So Với Hợp Đồng / SOW (Scope Changes vs SOW Delta)
+*(Gom toàn bộ điểm lệch phát hiện sau Discovery so với SOW ký kết vào 1 bảng duy nhất để xin **1 văn bản xác nhận gộp** từ khách hàng trước khi build.)*
+
+| # | Hạng mục | Cam kết SOW gốc | Kế hoạch hiện tại | Đã trao đổi khách? | Quyết định (`Absorb` / `CR` / `Revert to SOW`) | Trạng thái |
+|:---:|---|---|---|:---:|:---:|:---:|
+| 1 | `<Hạng mục lệch 1>` | `<Vị trí trong SOW gốc>` | `<Phương án sau Discovery>` | `Có / Chưa` | `<Absorb / CR / Revert>` | `WITH CLIENT` |
+| 2 | `<Hạng mục lệch 2>` | `<Vị trí trong SOW gốc>` | `<Phương án sau Discovery>` | `Có / Chưa` | `<Absorb / CR / Revert>` | `WITH TEAM` |
+
 ### 2.4. Quyết Định Khởi Tạo Ngày 0 (`Day-0 Greenfield Decisions` — Chỉ bật khi xây mới 100% chưa có hệ thống cũ)
 *(Bỏ qua mục 2.4 nếu dự án là In-Place Rebuild hoặc Brownfield Migration đã có dữ liệu/hệ thống sống.)*
 - [ ] **Đơn vị tiền tệ gốc / Ngôn ngữ / Múi giờ chuẩn (`Base Currency & Locale Lock`)**: Chốt trước khi phát sinh giao dịch đầu tiên (tránh bị nền tảng khóa cứng sau này).

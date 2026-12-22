@@ -47,6 +47,8 @@ Khi dự án vượt khỏi Theme (`sections/<prefix>-*`) sang **Custom Apps** v
 | **App / Admin Tools** | **Shopify Remix App / App-Owned Metafields** | Mọi metafield do app sinh ra dùng app-owned namespace hoặc chuẩn `custom.*`, có nút *"Rebuild One / Rebuild All"* trên Admin + Bulk Operations API cho catalog $\ge 500$ SP. |
 | **Middleware / 3PL / ERP** | **Gadget.dev / Node Worker + Webhooks** | Dịch Shopify Webhooks (`orders/paid`, `refunds/create`, `orders/cancelled`) ↔ ERP/3PL (REST, GraphQL, hoặc FTP/XML). Bắt buộc verify HMAC, Idempotency-Key, retry backoff và platform spike thật trước khi build. |
 
+**Native-First Rule (Metaobject Graph + Section Rendering API vs Custom App):** Trước khi đề xuất dựng Custom App (kéo theo phí hosting, OAuth và bảo trì), bắt buộc đánh giá xem bài toán tương tác theo quy tắc (vd guided product finder / configurator `<= 250` entries/trang và không chứa bí mật server-side) có giải được bằng **Custom Theme Section + Metaobject graph + deferred Custom Element JS + URL state + Section Rendering API** (`$0` hosting, merchant tự sửa trực tiếp trong Admin) hay không.
+
 ---
 
 ## 3. SHOPIFY ENTERPRISE GOTCHAS CẦN CHỐT TRONG BLUEPRINT
@@ -59,6 +61,12 @@ Khi dự án vượt khỏi Theme (`sections/<prefix>-*`) sang **Custom Apps** v
    - Native Shopify chỉ hiển thị sẵn sàng theo chi nhánh trên **PDP**; muốn lọc *"Còn hàng tại chi nhánh X"* trên **Collection PLP** phải có giải pháp riêng (Shopify Flow lắng nghe inventory change -> ghi per-location variant/product metafield hoặc app Search & Discovery extension) và tách riêng ET/scope.
 3. **Catalog Audit Định Lượng Trước Khi Build Stitching / Migration**:
    - Luôn chạy `python3 <SKILL>/scripts/audit_shopify_catalog.py` trên file CSV export hoặc `/products.json` để có số liệu chính xác bao nhiêu SP có `Colour+Size`, `Size-only`, `1-value Colour`, hay `No-option` (cấm đoán thứ tự `option1`/`option2`).
+4. **Catalogue-Only / Non-Transactional Enforcement, JSON-LD & Pre-Transfer Free-Plan Trap**:
+   - Ẩn giá/ATC/checkout ở Theme Liquid/CSS **chỉ là tầng hiển thị** — khách vẫn gọi trực tiếp được `/cart/add` hoặc `/checkout`. Muốn chặn checkout thật ở tầng server trên gói Non-Plus phải dùng **public Shopify Functions Validation app** (reject non-empty cart) kèm client/meta-refresh fallback trên `/cart` (Admin 301 chặn cứng `/cart`). Bắt buộc kiểm tra lại điều kiện **free tier / eligibility** của app trước khi transfer từ Development Store sang paid store.
+   - Ở chế độ Catalogue Mode, ẩn price block trên PDP **không tự xóa `Offer`, `price`, `priceCurrency`** trong `structured_data` hay `og:price:*` — bắt buộc override `Product` JSON-LD tường minh (và dựng renderer riêng cho `FAQPage` JSON-LD thay vì giả định accordion native tự phát sinh).
+5. **Markets Product-Level vs Variant-Level Publishing & Shared Universal/QR Links**:
+   - Shopify Markets chỉ publish ở **cấp Product**, không ẩn riêng từng variant/size theo Market → cần variant metafield (vd `custom.markets`) đồng bộ ẩn trên cả variant picker, tài liệu đi kèm trên PDP (SDS/spec) lẫn guided finder/search.
+   - Markets **không tự tạo trang chọn quốc gia** cho shared multi-market QR/universal URL — bắt buộc chốt rõ URL đích, cơ chế giữ nguyên đường dẫn sản phẩm khi chuyển domain và fallback khi SP không khả dụng ở market đích.
 
 ---
 
@@ -79,6 +87,7 @@ Mọi thiết kế vi phạm các giới hạn cứng dưới đây **BẮT BU�
 4. **Native Contact Form vs Klaviyo & Email Line Properties**:
    - `{% form 'contact' %}` gửi server-side về duy nhất Store Customer Email; `klaviyo-onsite-embed` không chặn hay định tuyến form này tới nhiều phòng ban. Muốn chia phòng ban phải dùng Klaviyo Events/Profiles API hoặc embedded form riêng.
    - Email Order Confirmation mặc định của Shopify đã tự in mọi `line.properties` không bắt đầu bằng `_`. Nếu thêm bảng custom hiển thị lại properties mà không tắt vòng lặp mặc định sẽ in trùng 2 lần.
+   - **Shopify Forms + Shopify Flow Routing & Shadow Customer Creation**: Khi cần chia thông báo theo form/phòng ban mà không dựng CRM ngoài, có thể dùng **Shopify Forms + Shopify Flow** (bắt buộc verify email giao thật trong UAT); lưu ý **Shopify Forms vẫn âm thầm tạo/cập nhật Customer Profile ngay cả khi đã tắt hoàn toàn link đăng nhập/tài khoản trên storefront** (cần đánh giá tác động PII/privacy).
 5. **Synthetic Variant (`Made to Measure`) & Mobile Express Checkout**:
    - Nếu tạo variant thật cho dịch vụ đặc thù (`continue selling when out of stock`), bắt buộc khóa đồng thời 5 bề mặt: Quick Add trên Product Card, Variant Swap trong Cart Drawer, Search & Discovery Facets, JSON-LD `structured_data` (`InStock` giả), và Dynamic Checkout Buttons.
    - Mobile iOS/Android không bắn `pointerenter` trước khi chạm nút Wallet iframe (`Apple Pay`/`Google Pay`/`Shop Pay`), và native payment sheet không kích hoạt `unload` (`sendBeacon`). Mọi ghi chú/thuộc tính giỏ hàng phải lưu ngay khi `change` (debounce ngắn) + có cơ chế khóa/chờ sync xong trước khi kích hoạt checkout.

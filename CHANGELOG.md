@@ -1,5 +1,17 @@
 # Changelog — `techlead-blueprint`
 
+## `v2.8.2` — `2026-12-22`
+- **Shopify / Horizon Catalogue-Only, Markets & Forms Field Patterns (`adapters/shopify/`):**
+  - Cập nhật [adapters/shopify/SHOPIFY_PLAYBOOK.md](./adapters/shopify/SHOPIFY_PLAYBOOK.md): bổ sung **Native-First Rule** (§2: Metaobject graph + Section Rendering API thay cho Custom App khi phù hợp), gotcha §3.4 (**Catalogue-Only / Non-Transactional Enforcement, JSON-LD & Pre-Transfer Free-Plan Trap**), gotcha §3.5 (**Markets Product-Level vs Variant-Level Publishing & Shared Universal/QR Links**), và §4.4 (**Shopify Forms + Shopify Flow Routing & Shadow Customer Creation**).
+  - Cập nhật [adapters/shopify/HORIZON_GOTCHAS.md](./adapters/shopify/HORIZON_GOTCHAS.md): bổ sung §3.1 (**Structured Data Override — Catalogue Mode & `FAQPage`**) và §7 (**Localization / Country Selector Placement & Cross-Market Fallback**, **Dev-Store Free Plan vs Paid-Store Transfer Check**).
+- **Platform-Neutral Scope, Readiness & Handoff Templates (`templates/`):**
+  - Cập nhật [templates/01_core/template_spec.md](./templates/01_core/template_spec.md): thêm §2.3.1 **Scope Changes vs SOW Delta** gom toàn bộ điểm lệch sau Discovery để xin xác nhận gộp trước khi build.
+  - Cập nhật [templates/02_modular_architecture/profiles/profile_b_storefront_hub.md](./templates/02_modular_architecture/profiles/profile_b_storefront_hub.md): thêm bảng **Platform & Extension Tier / Quota Readiness (Pre-Transfer Gate)**.
+  - Cập nhật [templates/03_components/template_screen_spec.md](./templates/03_components/template_screen_spec.md): thêm §7 **Client Configurability & UAT Training Scope**.
+  - Cập nhật [templates/03_components/template_data_migration.md](./templates/03_components/template_data_migration.md): bổ sung checklist **Cross-Domain SEO (`hreflang`, `noindex`)**, **External & Physical Asset Continuity (QR/PDF)** và dòng đối soát tương ứng trong §4.
+  - Cập nhật [templates/04_review/template_release_rollback_runbook.md](./templates/04_review/template_release_rollback_runbook.md): bổ sung **Approver, Holiday & Transfer Readiness Gate** vào Pre-Release Checklist.
+  - Bổ sung `test_17_v282_shopify_catalogue_markets_and_templates` vào [tests/test_skill_scripts.py](./tests/test_skill_scripts.py).
+
 ## `v2.8.1` — `2026-12-16`
 - **Dev-Operational `AGENTS.md` & Automated Horizon Conventions Gate (Học hỏi từ `3WM-horizon` & `kalieda`):**
   - Nâng cấp [templates/01_core/template_project_agents_md.md](./templates/01_core/template_project_agents_md.md): bổ sung khối **Dev Operational Guardrails** (`prefix` vs `codePrefix`, OOTB vs Custom Scope Boundary, Vendor/App Hooks, Protected Files Blacklist, Quality Gate), chuẩn hóa **Code Comments = Current State Only**, và **Pragmatic Dev Doc-Sync Rule** (dev ticket hằng ngày chỉ bắt buộc update `.md` có CI/guardrail như `HORIZON-VENDOR-DELTA.md` hoặc `ADR Delta` khi đổi kiến trúc).

@@ -116,3 +116,13 @@
 * **Mobile (`375px – 767px`)**: Bố cục 1 cột, form fields xếp dọc, bảng dữ liệu chuyển sang card list dạng accordion, nút hành động ghim đáy màn hình, input `font-size >= 16px`.
 * **Tablet (`768px – 1023px`)**: Bố cục 2 cột, padding co giãn, bộ lọc dạng drawer / popover.
 * **Desktop (`>= 1024px`)**: Bố cục đa cột, sidebar điều hướng cố định, bảng dữ liệu đầy đủ các cột kèm thanh cuộn ngang nếu vượt quá chiều rộng.
+
+---
+
+#### 7. Khả Năng Tự Cấu Hình Của Quản Trị Viên (Client Configurability & UAT Training Scope)
+
+*(Dùng để khóa kỳ vọng với khách hàng/PM và chuyển thẳng thành checklist Admin Training trong UAT.)*
+
+* **Thực thể/Mục có thể thêm, sửa, sắp xếp không cần code**: `<Liệt kê danh mục dữ liệu có cấu trúc / entries quản trị viên tự thao tác trong Admin>`.
+* **Nội dung/Cấu hình chỉnh qua Settings hoặc Metadata**: `<Liệt kê copy, media, toggle flags, hoặc rule metadata đi kèm màn hình>`.
+* **Ranh giới bắt buộc can thiệp kỹ thuật (Dev Required)**: `<Liệt kê thay đổi layout/logic ngoài Settings/Metadata cần lập ticket hoặc CR>`.

@@ -33,6 +33,8 @@
 ### Quy tắc Làm sạch Dữ liệu Bẩn (`Cleansing Rules`)
 * **Null / Empty / Orphan FK**: `<vd: Đơn hàng thiếu user_id gắn về guest_snapshot; trim whitespace; map status=99 -> ARCHIVED>`.
 * **URL Parity & `301` Redirects**: Giữ nguyên 100% URL cốt lõi (`/products/*`, `/collections/*`, `/posts/*`); mọi URL cũ bị đổi slug hoặc gỡ bỏ phải nạp bảng `301 Redirect` (loại trừ prefix bị nền tảng khóa như `/apps`, `/cart`, `/orders`).
+* **Cross-Domain SEO (`hreflang`, Canonical & Legacy `noindex` Parity)**: Đảm bảo thực thể chỉ phát hành ở một thị trường không bao giờ xuất `hreflang` trỏ sang tên miền/thị trường chưa publish thực thể đó; đối chiếu và chốt quy tắc `noindex` kế thừa trước cutover.
+* **External & Physical Asset Continuity (QR Codes, Static PDFs & Embedded Links)**: Kiểm kê đầy đủ các URL in trên bao bì vật lý hoặc gắn ở cổng ngoài (vd tài liệu kỹ thuật/an toàn PDF); đảm bảo mở công khai không yêu cầu đăng nhập (`HTTP 200` hoặc `301` sạch, không dính login wall).
 
 ---
 
@@ -56,6 +58,7 @@ Chỉ được phép ký **Cutover Complete** khi 100% chỉ số khớp ngưỡ
 | **Tổng giá trị tài chính (`Financial Checksum`)** | `SUM(total_amount)` theo từng mã tiền tệ ISO-4217 trên tập đơn lịch sử | `Delta = 0.00` | `[ ]` |
 | **Toàn vẹn quan hệ & Media** | `0` bản ghi mồ côi FK, `0` ảnh gãy (`HTTP != 200`), đúng thứ tự `#1` | `0 errors` | `[ ]` |
 | **URL & `301` Redirect Spot-Check** | Probe mẫu Top 50 URL traffic cao + URL cũ chuyển hướng | `100% HTTP 200 / 301` | `[ ]` |
+| **Tài sản/Link vật lý & Cross-Domain SEO** | Quét thực tế mẫu QR/link ngoài, kiểm tra PDF mở không cần đăng nhập & đối chiếu `hreflang` | `100% HTTP 200/301, 0 lỗi hreflang` | `[ ]` |
 
 ---
 

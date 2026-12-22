@@ -892,6 +892,47 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
         r09 = (SKILL_ROOT / "rules/09_change_request_evolution_rules.md").read_text(encoding="utf-8")
         self.assertIn("Code Comments = Current State Only", r09)
 
+    def test_17_v282_shopify_catalogue_markets_and_templates(self):
+        pb_txt = (SKILL_ROOT / "adapters/shopify/SHOPIFY_PLAYBOOK.md").read_text(encoding="utf-8")
+        for needle in (
+            "Native-First Rule",
+            "Catalogue-Only",
+            "custom.markets",
+            "Shopify Forms + Shopify Flow",
+            "FAQPage",
+        ):
+            self.assertIn(needle, pb_txt)
+
+        hg_txt = (SKILL_ROOT / "adapters/shopify/HORIZON_GOTCHAS.md").read_text(encoding="utf-8")
+        for needle in (
+            "Structured Data Override",
+            "FAQPage",
+            "Country Selector Placement",
+            "Dev-Store Free Plan",
+        ):
+            self.assertIn(needle, hg_txt)
+
+        spec_txt = (SKILL_ROOT / "templates/01_core/template_spec.md").read_text(encoding="utf-8")
+        self.assertIn("Scope Changes vs SOW Delta", spec_txt)
+
+        hub_b_txt = (SKILL_ROOT / "templates/02_modular_architecture/profiles/profile_b_storefront_hub.md").read_text(encoding="utf-8")
+        self.assertIn("Pre-Transfer Gate", hub_b_txt)
+
+        scr_txt = (SKILL_ROOT / "templates/03_components/template_screen_spec.md").read_text(encoding="utf-8")
+        self.assertIn("Client Configurability", scr_txt)
+
+        mig_txt = (SKILL_ROOT / "templates/03_components/template_data_migration.md").read_text(encoding="utf-8")
+        self.assertIn("hreflang", mig_txt)
+        self.assertIn("External & Physical Asset Continuity", mig_txt)
+
+        rel_txt = (SKILL_ROOT / "templates/04_review/template_release_rollback_runbook.md").read_text(encoding="utf-8")
+        self.assertIn("Approver, Holiday & Transfer Readiness Gate", rel_txt)
+
+        # Ensure templates stay platform-neutral (no vendor-specific additions leaked)
+        for txt in (spec_txt, hub_b_txt, scr_txt, mig_txt, rel_txt):
+            self.assertNotIn("BoomGate", txt)
+            self.assertNotIn("Shopify Forms", txt)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

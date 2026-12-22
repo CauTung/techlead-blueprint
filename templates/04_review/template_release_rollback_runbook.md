@@ -28,6 +28,7 @@ Tài liệu lưu tại: `docs/releases/RELEASE-<PHIÊN_BẢN>-<YYYY-MM-DD>.md`.
   - [ ] Migration chỉ áp dụng mô hình **Expand** (Thêm cột nullable, thêm index `CONCURRENTLY`).
   - [ ] Tuyệt đối không chứa câu lệnh xóa cột (`DROP COLUMN`) hoặc đổi tên cột (`RENAME COLUMN`).
 - [ ] **Environment Validation**: Schema cấu hình môi trường (`<ENV_VALIDATION_SCHEMA>`) đã kiểm tra đủ biến môi trường trên server; không thiếu bất kỳ secret nào.
+- [ ] **Approver, Holiday & Transfer Readiness Gate**: Đã xác nhận lịch sẵn sàng của người phê duyệt phía khách hàng và đội hỗ trợ xuyên qua kỳ nghỉ lễ / UAT / bảo hành; đã chốt đầu mối DNS cutover và kiểm tra điều kiện gói dịch vụ/extension trước khi chuyển giao môi trường Live.
 
 ---
 

@@ -56,6 +56,7 @@
 - **Scoping `{% stylesheet %}` & `{% javascript %}`**: Horizon bundler chỉ phát mỗi tag 1 lần cho cả **loại section** (không lặp theo từng instance trên trang) — trạng thái riêng của từng instance bắt buộc lưu trên Custom Element / attribute `data-*`.
 - **Giới hạn Section Rendering API**: Mỗi request `?sections=...` hỗ trợ **tối đa 5 section ID cùng lúc** — nếu làm mới `> 5` section đồng thời (cart + header + recommendations...) bắt buộc tách batch request.
 - **Cross-Page Fragment Fetching (Section Rendering API thay cho `templates/*.liquid`):** Khi modal/drawer toàn cục (vd: Cart Drawer `Edit`, Quick View, Shop the Look) cần render fragment gắn với 1 `product`/`collection` từ trang khác (Home, PLP...), **bắt buộc dùng Section Rendering API** (`sections/<prefix>-<feature>.liquid` + `fetch('/products/<handle>?section_id=<prefix>-<feature>')`) thay vì tạo `templates/product.<prefix>-*.liquid` (`?view=...`). Section Rendering tự bỏ qua `layout/theme.liquid`, không tạo thêm URL `?view=`, và đi qua sẵn whitelist `sections/<prefix>-*` của Horizon Vendor Guard.
+- **Structured Data Override (Catalogue Mode & FAQPage)**: Ẩn price block không xóa `Offer`/`price`/`priceCurrency` khỏi `product | structured_data` hay OG price metadata của Horizon — phải override `Product` JSON-LD tường minh trên store Catalogue-Only; các dòng accordion native không tự xuất `FAQPage` JSON-LD (cần metaobject/section renderer riêng nếu yêu cầu FAQ rich snippets).
 
 ---
 
@@ -106,3 +107,5 @@
 - **`/cart/add.js` bắt buộc `variant_id` dạng số (numeric)**: Không truyền `gid://shopify/ProductVariant/<n>`.
 - **`?preview_theme_id=` lưu sticky cookie toàn trình duyệt**: Khi kiểm tra live thật phải xóa sạch cookies/dùng profile tách biệt và assert `window.Shopify?.theme?.role === "main"` (không chỉ bỏ query param).
 - **Trình duyệt headless dễ gặp bot challenge & rate-limit login code (~3 lần)**: Luôn truyền User-Agent Chrome thật, gộp mọi thao tác kiểm tra Admin trong 1 phiên đăng nhập duy nhất, không lặp login flow.
+- **Localization / Country Selector Placement & Cross-Market Fallback**: Kiểm tra vị trí mặc định của native country selector trên Horizon (header vs footer) trước khi hứa OOTB; chuyển vị trí hoặc xử lý sản phẩm không bán ở market đích cho shared link đa domain phải tách rõ thành custom theme scope.
+- **Dev-Store Free Plan vs Paid-Store Transfer Check**: Xác minh ngưỡng tier của ứng dụng bên thứ 3 (giới hạn số lượng location/entry) và điều kiện giữ gói free trước khi transfer Partner Development Store sang gói live trả phí.

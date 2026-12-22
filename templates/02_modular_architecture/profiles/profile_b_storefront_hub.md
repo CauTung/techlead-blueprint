@@ -47,6 +47,13 @@ flowchart TD
 | Hiển thị giá & giảm giá | `<Core Platform / Promotion Engine>` | `<Các app/plugin khác>` | Tắt Extension toggle hoặc Feature Flag |
 | `<PRIMARY_UI_SLOT>` | `<Extension Block / Custom Module>` | `<Script inject trực tiếp>` | Bật/tắt Module/Block trong Admin Console |
 
+- **Platform & Extension Tier / Quota Readiness (Pre-Transfer Gate)** *(chốt năng lực kỹ thuật & điều kiện chuyển giao gói dịch vụ trước khi go-live; báo giá chi tiết xem riêng ở tài liệu thương mại)*:
+
+| Nhóm (Platform Plan / Extension) | Giải pháp / Tier dự kiến | Ngưỡng dữ liệu quyết định Tier | Chủ sở hữu tài khoản & thanh toán | Kiểm tra chuyển giao (Sandbox → Live) |
+|---|---|---|---|---|
+| `<Platform Plan>` | `<Tier khuyến nghị>` | `<vd: số staff accounts / Catalogs / API quota>` | `<Client / Owner>` | `<Xác nhận quyền transfer & billing>` |
+| `<Extension / Plugin>` | `<Tên & Tier>` | `<vd: tổng số locations / entries / events>` | `<Client / Owner>` | `<Kiểm tra giữ free-tier / license trên Live>` |
+
 ---
 
 ## 4. KIẾN TRÚC DỮ LIỆU METADATA & STRUCTURED CONTENT (SINGLE SOURCE OF DATA TRUTH)
