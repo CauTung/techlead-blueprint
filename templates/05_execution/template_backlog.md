@@ -6,6 +6,8 @@
 
 > Đọc kỹ task file `docs/tasks/<TASK_ID>-<slug>.md` và chỉ nạp đúng Domain Spoke liên quan trước khi code.
 > **Wave 0 Hard Merge Gate:** Toàn bộ task nhóm `P0` Foundation (Design Tokens, Shared Event Bus, Base Schema/Locale hooks) **bắt buộc merge xong vào nhánh tích hợp trước khi mở khóa chạy song song các task Wave 1**, nhằm tránh lệch tên token/event và merge conflict trên các file dùng chung.
+> **Onboarding & QA Sub-tickets:** Tính riêng task **Onboarding** (`LITE`, ~`1h/thành viên` đọc Brief/Blueprint/Figma đầu dự án nếu cần) ngoài Feature Dev Cap. Mọi task có `QA > 0h` tạo **1 QA sub-ticket 1-1** theo [template_qa_subtask.md](./template_qa_subtask.md); task thuần config (`QA = 0h`) không tạo sub-ticket riêng.
+> **Tracker Sync Hygiene:** Khi đồng bộ sang ClickUp/Jira/Teamwork, giữ tách biệt khối `Internal notes (Do not send to client)` khỏi mô tả nghiệp vụ và **set đầy đủ các trường số liệu** (`Time estimate`, `Complexity`, `ET-*` fields) thay vì chỉ ghi text trong description.
 
 ---
 
@@ -63,14 +65,14 @@ flowchart LR
 
 ## 4. BẢNG TỔNG HỢP CHI TIẾT CÁC TASK (MASTER TASK INVENTORY)
 
-*(Cú pháp 9 cột tương thích [scripts/verify_backlog.py](../../scripts/verify_backlog.py) `--check-all`: Mã task dùng `` **`ID`** ``, Effort dùng `` `Xh / Yh` ``, cột cuối link `[ID](./ID-slug.md)` — thay toàn bộ `<...>` bằng số liệu Bottom-Up thực tế của dự án.)*
+*(Cú pháp tương thích [scripts/verify_backlog.py](../../scripts/verify_backlog.py) `--check-all`: header-aware parser đọc tự động theo tên cột — giữ Mã task `` **`ID`** ``, Effort `` `Xh / Yh` ``, cột QA tùy chọn `` `Zh` ``, cột Complexity `` `1 - Trivial`..`5 - Very High` ``, cột cuối link `[ID](./ID-slug.md)`. Chọn [template_task_lite.md](./template_task_lite.md) cho task `LITE` `1h–3h`, [template_task.md](./template_task.md) cho task `FULL` `> 3h`, và [template_qa_subtask.md](./template_qa_subtask.md) cho từng cặp QA sub-ticket.)*
 
-| Mã Task | Tiêu đề Task | Nhóm | Màn hình (`SCR-*`) | Effort (`BE / FE`) | Phụ thuộc (`Start`) | Readiness | Status | File Chi Tiết |
-| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`<TASK_ID_01>`** | `<P0 Spike nếu có Tầng Đỏ [SPIKE_REQUIRED]>` | P0 | `—` | `<BE_H>h / <FE_H>h` | `None` | `READY` | `[ ]` | [<TASK_ID_01>](./<TASK_ID_01>-<slug>.md) |
-| **`<TASK_ID_02>`** | `<P0 Foundation: Repo, Lint, CI/DX Guardrails>` | P0 | `—` | `<BE_H>h / <FE_H>h` | `None` | `READY` | `[ ]` | [<TASK_ID_02>](./<TASK_ID_02>-<slug>.md) |
-| **`<TASK_ID_03>`** | `<Core Domain / Schema / API Slice>` | A | `<SCR_LIST>` | `<BE_H>h / <FE_H>h` | `<TASK_ID_02>` | `READY` | `[ ]` | [<TASK_ID_03>](./<TASK_ID_03>-<slug>.md) |
-| **`<TASK_ID_04>`** | `<Feature / Integration Slice phụ thuộc Spike>` | A | `<SCR_LIST>` | `<BE_H>h / <FE_H>h` | `<TASK_ID_01>`, `<TASK_ID_03>` | `BLOCKED_BY_SPIKE` | `[ ]` | [<TASK_ID_04>](./<TASK_ID_04>-<slug>.md) |
-| **`<TASK_ID_05>`** | `<UI Shell / Design System / Tokens>` | B | `<SCR_LIST>` | `<BE_H>h / <FE_H>h` | `<TASK_ID_02>` | `READY` | `[ ]` | [<TASK_ID_05>](./<TASK_ID_05>-<slug>.md) |
-| **`<TASK_ID_06>`** | `<Screen / Flow Slice phụ thuộc Open Item>` | B | `<SCR_LIST>` | `<BE_H>h / <FE_H>h` | `<TASK_ID_04>`, `<TASK_ID_05>` | `BLOCKED_BY_CLIENT (OI-xx)` | `[ ]` | [<TASK_ID_06>](./<TASK_ID_06>-<slug>.md) |
-| **`<TASK_ID_07>`** | `<Cutover, SEO Parity & 3-Phase Rollback>` | C | `<SCR_LIST>` | `<BE_H>h / <FE_H>h` | `<TASK_ID_04>`, `<TASK_ID_06>` | `BLOCKED_BY_TASK` | `[ ]` | [<TASK_ID_07>](./<TASK_ID_07>-<slug>.md) |
+| Mã Task | Tiêu đề Task | Nhóm | Màn hình (`SCR-*`) | Complexity | Effort (`BE / FE`) | QA | Phụ thuộc (`Start`) | Readiness | Status | File Chi Tiết |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`<TASK_ID_01>`** | `<P0 Spike nếu có Tầng Đỏ [SPIKE_REQUIRED]>` | P0 | `—` | `3 - Medium` | `<BE_H>h / <FE_H>h` | `0h` | `None` | `READY` | `[ ]` | [<TASK_ID_01>](./<TASK_ID_01>-<slug>.md) |
+| **`<TASK_ID_02>`** | `<P0 Foundation: Repo, Lint, CI/DX Guardrails>` | P0 | `—` | `2 - Low` | `<BE_H>h / <FE_H>h` | `0h` | `None` | `READY` | `[ ]` | [<TASK_ID_02>](./<TASK_ID_02>-<slug>.md) |
+| **`<TASK_ID_03>`** | `<Core Domain / Schema / API Slice>` | A | `<SCR_LIST>` | `3 - Medium` | `<BE_H>h / <FE_H>h` | `1h` | `<TASK_ID_02>` | `READY` | `[ ]` | [<TASK_ID_03>](./<TASK_ID_03>-<slug>.md) |
+| **`<TASK_ID_04>`** | `<Feature / Integration Slice phụ thuộc Spike>` | A | `<SCR_LIST>` | `3 - Medium` | `<BE_H>h / <FE_H>h` | `2h` | `<TASK_ID_01>`, `<TASK_ID_03>` | `BLOCKED_BY_SPIKE` | `[ ]` | [<TASK_ID_04>](./<TASK_ID_04>-<slug>.md) |
+| **`<TASK_ID_05>`** | `<UI Shell / Design System / Tokens>` | B | `<SCR_LIST>` | `3 - Medium` | `<BE_H>h / <FE_H>h` | `1.5h` | `<TASK_ID_02>` | `READY` | `[ ]` | [<TASK_ID_05>](./<TASK_ID_05>-<slug>.md) |
+| **`<TASK_ID_06>`** | `<Screen / Flow Slice phụ thuộc Open Item>` | B | `<SCR_LIST>` | `2 - Low` | `<BE_H>h / <FE_H>h` | `1h` | `<TASK_ID_04>`, `<TASK_ID_05>` | `BLOCKED_BY_CLIENT (OI-xx)` | `[ ]` | [<TASK_ID_06>](./<TASK_ID_06>-<slug>.md) |
+| **`<TASK_ID_07>`** | `<Cutover, SEO Parity & 3-Phase Rollback>` | C | `<SCR_LIST>` | `3 - Medium` | `<BE_H>h / <FE_H>h` | `2h` | `<TASK_ID_04>`, `<TASK_ID_06>` | `BLOCKED_BY_TASK` | `[ ]` | [<TASK_ID_07>](./<TASK_ID_07>-<slug>.md) |

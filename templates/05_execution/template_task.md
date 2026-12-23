@@ -1,24 +1,33 @@
-# Template: Task Specification (Chuẩn Technical Execution Pack)
+# Template: Task Specification — Full Variant (Technical Execution Pack)
 
-File này là mẫu chuẩn độc lập cho từng file task `<TASK_ID>-<task-slug>.md` trong thư mục `docs/tasks/`.
-Mọi task được tạo ra cho Developer hoặc AI Coding Agent bắt buộc phải tuân thủ và tích hợp đầy đủ các quy chuẩn tác chiến thực địa theo [07_field_execution_discrepancy_rules.md](../../rules/07_field_execution_discrepancy_rules.md).
+File này là mẫu chuẩn **`FULL`** cho từng task tính năng/tương tác **`> 3h`** `<TASK_ID>-<task-slug>.md` trong `docs/tasks/`.
+- Với task ngắn **`1h – 3h`** (config, app install, static page, onboarding): dùng [template_task_lite.md](./template_task_lite.md) để tránh bloat.
+- Với task kiểm thử ghép cặp 1-1 (`QA > 0h`): dùng [template_qa_subtask.md](./template_qa_subtask.md).
+Mọi task bắt buộc tuân thủ quy chuẩn tác chiến thực địa theo [07_field_execution_discrepancy_rules.md](../../rules/07_field_execution_discrepancy_rules.md).
 
 ```markdown
 # <TASK_ID> · <TASK_TITLE>
 
 **Task ID:** <TASK_ID>
+**Variant:** FULL
+**Complexity:** 1 - Trivial | 2 - Low | 3 - Medium | 4 - High | 5 - Very High
 **Readiness:** READY | BLOCKED_BY_SPIKE | BLOCKED_BY_CLIENT (OI-xx) | BLOCKED_BY_TASK | DRAFT
 **Execution:** NOT_STARTED | IN_PROGRESS | IMPLEMENTED | VERIFIED | DONE
 **Start dependencies:** <COMMA_SEPARATED_OPEN_TASK_IDS_OR_NONE>
 **Acceptance dependencies:** <COMMA_SEPARATED_OPEN_TASK_IDS_OR_NONE>
 **Group:** <GROUP_LETTER> · <GROUP_NAME>
-**Effort:** BE `<X>h`, FE `<Y>h` *(QA `<Z>h` tách riêng ngoài Dev Cap; Bottom-Up = Core + Edge/4 UI States + Self-Verify; bắt buộc FE > 0h nếu Scope chạm .tsx/.jsx/.vue/.svelte/.html/.css/.liquid hoặc UI .js)*
+**Effort:** BE `<X>h`, FE `<Y>h`, QA `<Z>h` *(QA tách riêng ngoài Dev Cap; Bottom-Up = Core + Edge/4 UI States + Self-Verify; bắt buộc FE > 0h nếu Scope chạm .tsx/.jsx/.vue/.svelte/.html/.css/.liquid hoặc UI .js)*
+**Assignee / Window:** <DEV_OWNER_OR_TBD> · `YYYY-MM-DD` → `YYYY-MM-DD`
 **Screens:** <SCREEN_CODES_AND_ROUTES>
 **Feature doc:** `<PATH_TO_FEATURE_DOC_OR_SPEC>`
 
 ## Goal
 
 <Mô tả 1-2 câu súc tích về giá trị nghiệp vụ và kết quả kỹ thuật của task này từ góc nhìn người dùng và hệ thống.>
+
+## Out of scope
+
+- <Ranh giới loại trừ tường minh ngay từ đầu (vd: automation workflow ngoài BID, DNS/cutover do đối tác quản lý, dữ liệu lịch sử không migrate) — tránh gold-plating trước khi code.>
 
 ## Sources and current state
 
@@ -153,7 +162,9 @@ Mọi task được tạo ra cho Developer hoặc AI Coding Agent bắt buộc p
 **Required:** yes
 - **Expected observations:** Đạt toàn bộ các quan sát của `<TASK_ID>-AC1` đến `<TASK_ID>-ACn`; không có console error hoặc document horizontal overflow (CLS = 0).
 
-## Field operations & Exception log (Quy chế tác chiến thực địa)
+## Field operations & Exception log *(Optional — bỏ qua nếu đang dùng `process-task`)*
+
+> Nếu dự án chạy sprint ticket qua skill `process-task`, **KHÔNG** lặp lại các log thực thi dưới đây trong `docs/tasks/`; toàn bộ blocker log, ADR drift, PR handover và comment bàn giao lưu tại `tasks/<TASK_ID>/evidence/changelog/`. Chỉ điền inline khi chạy trực tiếp từ `docs/tasks/`.
 
 ### 1. Blocker Escalation Log (Báo cáo điểm nghẽn bên thứ ba / Con người)
 *(Điền khi bị block; đổi `Readiness` sang `BLOCKED_BY_TASK` / `BLOCKED_BY_CLIENT (OI-xx)` / `BLOCKED_BY_SPIKE`)*:
@@ -183,7 +194,7 @@ Mọi task được tạo ra cho Developer hoặc AI Coding Agent bắt buộc p
 - [ ] Đã hoàn thành mục `Action Required from Client` (nếu có).
 - [ ] Cập nhật trạng thái task trong `docs/tasks/backlog.md` từ `[ ]` sang `[x]`.
 
-## Execution and handoff
+## Execution and handoff *(Optional — bỏ qua nếu đang dùng `process-task`)*
 
 ### Handoff log
 - **Ngày hoàn thành**: `YYYY-MM-DD`
@@ -203,6 +214,13 @@ Mọi task được tạo ra cho Developer hoặc AI Coding Agent bắt buộc p
 - **Ghi chú lỗi ngoại vi (Pre-existing bugs)** (nếu có):
   - <MÔ_TẢ_LỖI_CŨ_ĐÃ_NOTE_ĐỂ_MỞ_TICKET_RIÊNG>
 ```
+
+## Internal notes (Do not send to client)
+
+- **Nguồn ET / Đối chiếu WBS:** `<Tham chiếu dòng WBS / BID + mọi điều chỉnh giờ nếu có>`
+- **Lệch Blueprint vs BID / SOW (nếu có):** `<Ghi chú chênh lệch liên quan trực tiếp đến ticket này + người cần xác nhận>`
+- **QA sub-ticket:** `<LINK_QA_SUBTASK_HOẶC_NONE (QA = 0h)>`
+- **Tracker sync:** `<Đã set / chưa set: Time estimate, Time Budget, Complexity, ET-Internal/*, ET-External/*>`
 
 ## AI Execution Profile
 - **Scope:** `<Task scope summary>`

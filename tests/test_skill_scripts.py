@@ -23,7 +23,9 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
         skill_sz = (SKILL_ROOT / "SKILL.md").stat().st_size
         self.assertLess(skill_sz, 20000, f"SKILL.md too large ({skill_sz} bytes)")
         template_files = [p for p in (SKILL_ROOT / "templates").rglob("*") if p.is_file()]
-        self.assertEqual(len(template_files), 39, f"Expected 39 template files, found {len(template_files)}")
+        self.assertEqual(len(template_files), 41, f"Expected 41 template files, found {len(template_files)}")
+        self.assertTrue((SKILL_ROOT / "templates/05_execution/template_task_lite.md").is_file())
+        self.assertTrue((SKILL_ROOT / "templates/05_execution/template_qa_subtask.md").is_file())
         self.assertTrue((SKILL_ROOT / "adapters/shopify/HORIZON_GOTCHAS.md").is_file())
         cfg_path = SKILL_ROOT / "templates/01_core/template_project_config.json"
         self.assertTrue(cfg_path.is_file())
@@ -92,7 +94,7 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
             .replace("<slug>", "task")
         )
         row_re = re.compile(
-            r'\|\s*\*\*`([A-Z0-9_-]+)`\*\*\s*\|[^|]+\|[^|]+\|[^|]+\|\s*`(\d+(?:\.\d+)?)h\s*/\s*(\d+(?:\.\d+)?)h`\s*\|[^|]+\|[^|]+\|[^|]+\|\s*\[[^\]]+\]\(([^)]+)\)\s*\|'
+            r'\|\s*\*\*`([A-Z0-9_-]+)`\*\*\s*\|[^|]+\|[^|]+\|[^|]+\|[^|]+\|\s*`(\d+(?:\.\d+)?)h\s*/\s*(\d+(?:\.\d+)?)h`\s*\|[^|]+\|[^|]+\|[^|]+\|[^|]+\|\s*\[[^\]]+\]\(([^)]+)\)\s*\|'
         )
         rows = row_re.findall(filled)
         self.assertEqual(len(rows), 7, f"Expected 7 sample rows in template_backlog.md, got {len(rows)}")
@@ -932,6 +934,73 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
         for txt in (spec_txt, hub_b_txt, scr_txt, mig_txt, rel_txt):
             self.assertNotIn("BoomGate", txt)
             self.assertNotIn("Shopify Forms", txt)
+
+    def test_18_v290_task_variants_qa_subtask_and_complexity(self):
+        full_tpl = (SKILL_ROOT / "templates/05_execution/template_task.md").read_text(encoding="utf-8")
+        lite_tpl = (SKILL_ROOT / "templates/05_execution/template_task_lite.md").read_text(encoding="utf-8")
+        qa_tpl = (SKILL_ROOT / "templates/05_execution/template_qa_subtask.md").read_text(encoding="utf-8")
+        bp_ref = (SKILL_ROOT / "references/reasoning_slicing_rollout.md").read_text(encoding="utf-8")
+
+        for needle in ("**Variant:** FULL", "**Complexity:**", "## Out of scope", "## Internal notes (Do not send to client)", "process-task"):
+            self.assertIn(needle, full_tpl)
+        for needle in ("**Variant:** LITE", "**Complexity:**", "## Out of scope", "## Internal notes (Do not send to client)"):
+            self.assertIn(needle, lite_tpl)
+        for needle in ("**Variant:** QA", "**Parent Task:**", "## Test matrix", "100%", "~30%", "## Internal notes (Do not send to client)"):
+            self.assertIn(needle, qa_tpl)
+        for needle in ("Partner Blueprint Mode", "Tracker Sync Parity", "1-1 QA sub-ticket"):
+            self.assertIn(needle, bp_ref)
+
+        # Ensure zero agency/client leaks in new/edited templates
+        for txt in (full_tpl, lite_tpl, qa_tpl, bp_ref):
+            for banned in ("wgtcore", "wgentech", "30 seconds", "3ssm", "overdose"):
+                self.assertNotIn(banned, txt.lower())
+
+        # verify_backlog.py: LITE 1.5h passes, invalid Complexity fails, QA total prints
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = pathlib.Path(tmp) / "docs"
+            (docs / "tasks").mkdir(parents=True)
+            (docs / "tasks/T-01-config.md").write_text(
+                "# T-01 · Config\n"
+                "**Variant:** LITE\n"
+                "**Complexity:** 2 - Low\n"
+                "**Readiness:** READY\n"
+                "**Effort:** BE `1.5h`, FE `0h`, QA `0.5h`\n"
+                "## Acceptance criteria\n- T-01-AC1: ok\n"
+                "## Verification\n- V-01/V-02 ok\n",
+                encoding="utf-8",
+            )
+            (docs / "tasks/backlog.md").write_text(
+                "| Mã Task | Tiêu đề | Complexity | Effort (`BE / FE`) | File |\n"
+                "| --- | --- | --- | --- | --- |\n"
+                "| **`T-01`** | Config | `2 - Low` | `1.5h / 0h` | [T-01](./T-01-config.md) |\n",
+                encoding="utf-8",
+            )
+            res_ok = subprocess.run(
+                ["python3", str(VERIFY_BACKLOG), "--backlog", str(docs / "tasks/backlog.md"), "--profile", "B", "--dev-budget", "10"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_ok.returncode, 0, res_ok.stdout + res_ok.stderr)
+            self.assertIn("QA=0.5h", res_ok.stdout)
+
+            # Invalid Complexity should fail
+            (docs / "tasks/T-01-config.md").write_text(
+                "# T-01 · Config\n"
+                "**Variant:** LITE\n"
+                "**Complexity:** Extreme\n"
+                "**Readiness:** READY\n"
+                "**Effort:** BE `1.5h`, FE `0h`\n"
+                "## Acceptance criteria\n- T-01-AC1: ok\n"
+                "## Verification\n- V-01/V-02 ok\n",
+                encoding="utf-8",
+            )
+            res_bad = subprocess.run(
+                ["python3", str(VERIFY_BACKLOG), "--backlog", str(docs / "tasks/backlog.md"), "--profile", "B"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(res_bad.returncode, 0)
+            self.assertIn("invalid Complexity", res_bad.stdout + res_bad.stderr)
 
 
 if __name__ == "__main__":

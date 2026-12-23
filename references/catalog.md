@@ -22,7 +22,7 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 
 ---
 
-## 2. Hệ Thống 36 Biểu Mẫu + 3 Hub Profile Modules (`templates/` — 39 Files)
+## 2. Hệ Thống 38 Biểu Mẫu + 3 Hub Profile Modules (`templates/` — 41 Files)
 
 ### Nhóm 01 — Tài liệu Cốt lõi (`templates/01_core/`)
 - [template_spec.md](../templates/01_core/template_spec.md): Đặc tả yêu cầu `01_spec.md` (Scope, OOTB vs Custom, Day-0 Greenfield, Actors, Screen Inventory có `Retired`, F-xx, BR-xx, EARS AC-xx).
@@ -69,8 +69,10 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 - [template_release_rollback_runbook.md](../templates/04_review/template_release_rollback_runbook.md): Release Checklist, Feature Flags, Rollback Runbook (`RTO <= 15m, RPO = 0`).
 
 ### Nhóm 05 — Phân rã Thi công Thực địa (`templates/05_execution/`)
-- [template_backlog.md](../templates/05_execution/template_backlog.md): `docs/tasks/backlog.md` (Bảng tiến độ, Mermaid Dependency Graph).
-- [template_task.md](../templates/05_execution/template_task.md): `docs/tasks/<TASK_ID>-<slug>.md` (Micro-DDL, EARS, `V-01` CLI, `V-02` Browser, Data Hygiene, Client Action, ADR Delta).
+- [template_backlog.md](../templates/05_execution/template_backlog.md): `docs/tasks/backlog.md` (Bảng tiến độ, `Complexity`, `QA`, Mermaid Dependency Graph, Tracker Sync Hygiene).
+- [template_task.md](../templates/05_execution/template_task.md): `docs/tasks/<TASK_ID>-<slug>.md` — biến thể `FULL` `> 3h` (`Complexity`, `Out of scope`, Micro-DDL, EARS, `V-01`/`V-02`, `Internal notes`; log thực thi optional khi dùng `process-task`).
+- [template_task_lite.md](../templates/05_execution/template_task_lite.md): `docs/tasks/<TASK_ID>-<slug>.md` — biến thể `LITE` `1h–3h` cho config/app/static/onboarding (bỏ boilerplate SQLi/Micro-DDL).
+- [template_qa_subtask.md](../templates/05_execution/template_qa_subtask.md): `docs/tasks/<QA_TASK_ID>-<slug>.md` — QA sub-ticket 1-1 cho Dev task có `QA > 0h` (ma trận browser/device `100%` / `~30%`).
 - [template_admin_sop.md](../templates/05_execution/template_admin_sop.md): `[Non-Tech Client]` Hướng dẫn quản trị 1 trang theo `<PROJECT_LOCALE>` kèm ảnh.
 
 ---

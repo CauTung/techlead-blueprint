@@ -1,5 +1,15 @@
 # Changelog — `techlead-blueprint`
 
+## `v2.9.0` — `2026-12-23`
+- **Execution-Ready Task Packaging, Lite/QA Variants & Tracker Sync Hygiene (Học hỏi từ quy trình chia task thực chiến trên PM tracker):**
+  - Tạo [templates/05_execution/template_task_lite.md](./templates/05_execution/template_task_lite.md): biến thể `LITE` gọn cho task `1h–3h` (cấu hình nền tảng, cài app, static page, onboarding), bỏ boilerplate `Micro-DDL` / SQLi / skeleton không liên quan.
+  - Tạo [templates/05_execution/template_qa_subtask.md](./templates/05_execution/template_qa_subtask.md): QA sub-ticket 1-1 ghép cặp với mọi Dev task có `QA > 0h` (ma trận browser/device `100%` máy chính / `~30%` máy phụ, defect log trực tiếp lên Parent Task).
+  - Nâng cấp [templates/05_execution/template_task.md](./templates/05_execution/template_task.md): bổ sung `Variant: FULL`, `Complexity (1–5)`, `Assignee / Window`, `QA` trong `Effort`, `## Out of scope` ngay đầu ticket, khối `## Internal notes (Do not send to client)` tách bạch dữ liệu nội bộ, và đánh dấu `Field operations` / `Execution and handoff` là optional khi dự án chạy qua `process-task` (chống trùng vai).
+  - Nâng cấp [templates/05_execution/template_backlog.md](./templates/05_execution/template_backlog.md): thêm cột `Complexity` & `QA`, quy ước `Onboarding` (`LITE`), quy tắc 1-1 QA sub-ticket và `Tracker Sync Hygiene` (set đầy đủ numeric fields thay vì chỉ ghi prose).
+  - Nâng cấp [references/reasoning_slicing_rollout.md](./references/reasoning_slicing_rollout.md): thêm dòng `LITE / Config (1h–3h)` và mục §3.5 **Execution Packaging, Partner Blueprint Mode & Tracker Readiness**.
+  - Nâng cấp [scripts/verify_backlog.py](./scripts/verify_backlog.py): hỗ trợ `**Variant:** LITE` (`[1h, 3h]`), validate `**Complexity:**` khi có mặt, parse tùy chọn `QA Xh` và in tổng `QA` trong summary (giữ 100% tương thích ngược với backlog cũ).
+  - Đồng bộ [SKILL.md](./SKILL.md), [references/catalog.md](./references/catalog.md), [README.md](./README.md), [AGENTS.md](./AGENTS.md) (`41` template files = `38` templates + `3` Profile Modules) và bổ sung `test_18_v290_task_variants_qa_subtask_and_complexity` vào [tests/test_skill_scripts.py](./tests/test_skill_scripts.py).
+
 ## `v2.8.2` — `2026-12-22`
 - **Shopify / Horizon Catalogue-Only, Markets & Forms Field Patterns (`adapters/shopify/`):**
   - Cập nhật [adapters/shopify/SHOPIFY_PLAYBOOK.md](./adapters/shopify/SHOPIFY_PLAYBOOK.md): bổ sung **Native-First Rule** (§2: Metaobject graph + Section Rendering API thay cho Custom App khi phù hợp), gotcha §3.4 (**Catalogue-Only / Non-Transactional Enforcement, JSON-LD & Pre-Transfer Free-Plan Trap**), gotcha §3.5 (**Markets Product-Level vs Variant-Level Publishing & Shared Universal/QR Links**), và §4.4 (**Shopify Forms + Shopify Flow Routing & Shadow Customer Creation**).

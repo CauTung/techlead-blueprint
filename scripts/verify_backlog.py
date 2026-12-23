@@ -31,8 +31,18 @@ EFFORT_CELL_RE = re.compile(r'`?\*?\*?(\d+(?:\.\d+)?)h\s*/\s*(\d+(?:\.\d+)?)h\*?
 LINK_CELL_RE = re.compile(r'\[[^\]]+\]\((?:file://)?([^)]+)\)')
 TASK_ID_CELL_RE = re.compile(r'^[`*\s]*([A-Z0-9][A-Z0-9_-]*)[`*\s]*$')
 EFFORT_RE = re.compile(
-    r'\*\*Effort:\*\*\s*BE\s*`?(\d+(?:\.\d+)?)h`?,\s*FE\s*`?(\d+(?:\.\d+)?)h`?'
+    r'\*\*Effort:\*\*\s*BE\s*`?(\d+(?:\.\d+)?)h`?,\s*FE\s*`?(\d+(?:\.\d+)?)h`?(?:,\s*QA\s*`?(\d+(?:\.\d+)?)h`?)?'
 )
+VARIANT_RE = re.compile(r'\*\*Variant:\*\*\s*`?(FULL|LITE|QA)`?', re.IGNORECASE)
+COMPLEXITY_RE = re.compile(r'\*\*Complexity:\*\*\s*`?([^|\n`]+?)`?\s*$', re.MULTILINE)
+VALID_COMPLEXITY = {
+    "1 - Trivial",
+    "2 - Low",
+    "3 - Medium",
+    "4 - High",
+    "5 - Very High",
+}
+LITE_HOURS = (1.0, 3.0)
 READINESS_RE = re.compile(r'\*\*Readiness:\*\*\s*`?([A-Z0-9_-]+)`?')
 LOCAL_LEAK_RE = re.compile(r'(file:///|/var/www/html|/home/[A-Za-z0-9._-]+/|/Users/[A-Za-z0-9._-]+/|[A-Za-z]:\\Users\\)')
 IMG_LINK_RE = re.compile(r'!\[[^\]]*\]\((images/[^)]+)\)')
@@ -170,6 +180,7 @@ def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str]):
 
     total_be = 0.0
     total_fe = 0.0
+    total_qa = 0.0
 
     for task_id, b_be_s, b_fe_s, link_target in rows:
         b_be, b_fe = float(b_be_s), float(b_fe_s)
@@ -180,19 +191,31 @@ def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str]):
             errors.append(f"{task_id}: linked file missing -> {link_target}")
             continue
         content = p.read_text(encoding="utf-8")
+        vm = VARIANT_RE.search(content)
+        variant = vm.group(1).upper() if vm else "FULL"
+        cm = COMPLEXITY_RE.search(content)
+        if cm:
+            cval = cm.group(1).strip()
+            if cval not in VALID_COMPLEXITY:
+                errors.append(
+                    f"{task_id}: invalid Complexity '{cval}' (expected one of {sorted(VALID_COMPLEXITY)})"
+                )
         m = EFFORT_RE.search(content)
         if not m:
             errors.append(f"{task_id}: missing '**Effort:** BE `Xh`, FE `Yh`' line in {p.name}")
         else:
             f_be, f_fe = float(m.group(1)), float(m.group(2))
+            f_qa = float(m.group(3)) if m.group(3) else 0.0
+            total_qa += f_qa
             if (b_be, b_fe) != (f_be, f_fe):
                 errors.append(f"{task_id}: backlog ({b_be}h/{b_fe}h) != file ({f_be}h/{f_fe}h)")
             if f_fe == 0.0 and UI_SCOPE_RE.search(content):
                 errors.append(f"{task_id}: Scope creates/modifies UI/frontend files (.liquid/.css/.js) but FE=0h")
 
         t = b_be + b_fe
-        if not (args.min_task_h <= t <= args.max_task_h):
-            errors.append(f"{task_id}: total {t:g}h outside [{args.min_task_h:g}h, {args.max_task_h:g}h]")
+        min_h, max_h = LITE_HOURS if variant == "LITE" else (args.min_task_h, args.max_task_h)
+        if not (min_h <= t <= max_h):
+            errors.append(f"{task_id}: total {t:g}h outside [{min_h:g}h, {max_h:g}h] (variant={variant})")
 
         if "## Acceptance criteria" not in content and "## Acceptance Criteria" not in content:
             errors.append(f"{task_id}: missing '## Acceptance criteria' section")
@@ -214,7 +237,8 @@ def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str]):
         total_fe += b_fe
 
     total = total_be + total_fe
-    print(f"Tasks parsed: {len(rows)} | BE={total_be:g}h | FE={total_fe:g}h | TOTAL={total:g}h")
+    qa_suffix = f" | QA={total_qa:g}h" if total_qa > 0 else ""
+    print(f"Tasks parsed: {len(rows)} | BE={total_be:g}h | FE={total_fe:g}h | TOTAL={total:g}h{qa_suffix}")
     if not (0.0 < args.max_cap_pct <= 100.0):
         errors.append(f"Invalid budget cap {args.max_cap_pct:g}%: must be within (0, 100]")
     elif (

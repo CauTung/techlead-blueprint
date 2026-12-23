@@ -91,6 +91,16 @@ Khi mở rộng hoặc sửa hệ thống đang chạy (Brownfield / In-Place Re
 | **Profile B** | Trung bình (1 interactive section: Navigation, Filter/Search Grid, Interactive Card) | `5h – 7h` | `3–4.5h` UI/CSS/JS + `1–1.5h` edge cases + `1h` V-02 `1440px/375px` |
 | **Profile B** | Phức tạp (Dynamic Drawer/Modal đa trạng thái, customizer phức tạp + state sync) | `8h – 10h` | Nếu `> 10h` hoặc `>= 3` trang độc lập: bắt buộc tách task riêng |
 | **P0 Setup** | `SPIKE-01` (nền tảng/gateway) hoặc CI/DX Guardrails & Repo Bootstrap | `3h – 6h` | Tách thành task riêng ở đầu `P0`, không nhồi ẩn vào task khác |
+| **LITE / Config** | Onboarding (`1h/người`), cài app, form config, schema metadata nhỏ (`Variant: LITE`) | `1h – 3h` | Dùng `template_task_lite.md`; không ép floor `3h–4h` của task `FULL` |
+
+### 3.5. Execution Packaging, Partner Blueprint Mode & Tracker Readiness
+- **Chọn đúng biến thể task (`FULL` vs `LITE` vs `QA`)**:
+  - `FULL` (`template_task.md`): tính năng/tương tác `> 3h`, cần Micro-DDL, 4 UI states và verification sâu. Khi dự án chạy ticket qua `process-task`, bỏ trống/lược bỏ các block log thực thi inline để tránh trùng vai với `tasks/<ID>/evidence/changelog/`.
+  - `LITE` (`template_task_lite.md`): task cấu hình/tĩnh/onboarding `1h – 3h`, cắt bỏ boilerplate không liên quan (SQLi/double-click/Micro-DDL).
+  - `QA` (`template_qa_subtask.md`): tạo **1-1 QA sub-ticket** cho mọi Dev task có `QA > 0h` (ma trận browser/device `100%` máy chính / `~30%` máy phụ, lịch nối tiếp sau Dev). Task thuần config `QA = 0h` không tạo sub-ticket.
+- **Tách rạch ròi Client-Facing vs Internal**: Mọi task có `## Out of scope` ngay đầu (chặn gold-plating trước khi code), `**Complexity:**` (`1 - Trivial` → `5 - Very High`) để PM cân tải, và khối `## Internal notes (Do not send to client)` ở cuối (nguồn ET/WBS, cảnh báo lệch Blueprint ↔ BID/SOW, trạng thái đồng bộ tracker).
+- **Partner Blueprint Mode (Không sinh thừa tài liệu)**: Khi đối tác đã bàn giao sẵn Blueprint (vd export Confluence/Notion), **bỏ qua** việc viết lại `docs/blueprint/` và `00_executive_summary.md`. Chỉ sinh: (1) báo cáo delta/gap so với Brief/WBS/SOW, (2) sổ `open_items.md` nếu còn điểm mở, và (3) bộ `docs/tasks/` bám trực tiếp link Blueprint gốc.
+- **Tracker Sync Parity**: Khi đẩy task lên ClickUp/Jira/Teamwork, bắt buộc set cả **field có cấu trúc** (`Time estimate`, `Complexity`, `ET-*` fields, `Assignee`, `Start..Due`) — không chỉ dán số `Planned` bằng text trong description. Nếu một dòng WBS bị `close`/hủy sớm, phải ghi comment lý do ngay trên ticket.
 
 ---
 
