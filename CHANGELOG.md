@@ -1,5 +1,17 @@
 # Changelog — `techlead-blueprint`
 
+## `v2.10.0` — `2026-12-23`
+- **Automated Packaging Gate, Complexity-Aware Slice Cap, AI-Discount Boundary & Partner Audit:**
+  - Nâng cấp [scripts/verify_backlog.py](./scripts/verify_backlog.py): bổ sung `parse_screen_codes()` (mở rộng `SCR-05/07/08/09`, `SCR-01..04`) và cờ `--check-packaging` (tùy chọn, không vỡ dự án cũ) kiểm tra:
+    - **Complexity-aware Vertical Slice Cap**: tối đa `2` màn hình `3 - Medium+`, tối đa `4` trang tĩnh/OOTB `1 - Trivial`/`2 - Low` (vượt cần `**Slice-Waiver:**`).
+    - Bắt buộc `**Complexity:**`, `## Out of scope` (`FULL`/`LITE`), `## Internal notes`, QA `**Parent Task:**`/`## Test matrix`.
+    - Kiểm tra `DRAFT (OI-xx)` đối chiếu ngược `tracking/open_items.md` (chặn `OI-xx` thiếu hoặc đã `DECIDED`).
+    - Kiểm tra sự tồn tại của **Reserve Pool** hoặc task `UAT/Cutover/Handover`.
+  - Tạo [templates/04_review/template_partner_blueprint_audit.md](./templates/04_review/template_partner_blueprint_audit.md): checklist đối soát 5 chiều chuẩn cho **Partner Blueprint Mode** (SOW/Scope Delta, WBS/BID, Repo `main`, Open Items & Holiday/Approver Leave, Tracker Parity).
+  - Nâng cấp [references/reasoning_slicing_rollout.md](./references/reasoning_slicing_rollout.md): thêm **Baseline Already Built Check**, **Complexity-Aware Slice Cap** (`2` vs `4`), và bảng **AI-Discount Boundary** kèm luật mặc định **fallback tối thiểu `15%` mỗi task**.
+  - Bổ sung `**Baseline already built:**` vào [template_task.md](./templates/05_execution/template_task.md) & [template_task_lite.md](./templates/05_execution/template_task_lite.md) và `**Slice-Waiver:**` vào [template_task.md](./templates/05_execution/template_task.md).
+  - Đồng bộ [SKILL.md](./SKILL.md), [references/catalog.md](./references/catalog.md), [README.md](./README.md), [AGENTS.md](./AGENTS.md) (`42` template files = `39` templates + `3` Profile Modules) và thêm `test_19_v210_slice_cap_ai_boundary_and_partner_audit` vào [tests/test_skill_scripts.py](./tests/test_skill_scripts.py).
+
 ## `v2.9.0` — `2026-12-23`
 - **Execution-Ready Task Packaging, Lite/QA Variants & Tracker Sync Hygiene (Học hỏi từ quy trình chia task thực chiến trên PM tracker):**
   - Tạo [templates/05_execution/template_task_lite.md](./templates/05_execution/template_task_lite.md): biến thể `LITE` gọn cho task `1h–3h` (cấu hình nền tảng, cài app, static page, onboarding), bỏ boilerplate `Micro-DDL` / SQLi / skeleton không liên quan.

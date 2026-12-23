@@ -66,7 +66,10 @@ Khi mở rộng hoặc sửa hệ thống đang chạy (Brownfield / In-Place Re
    - *(C)* Cập nhật `budget.devCapPct` trong `project.json` hoặc xin duyệt **Budget Waiver** bằng văn bản (ghi rõ lý do và truyền `--cap-waiver-reason` nếu vượt trần đang cấu hình trong `project.json` khi chạy [verify_backlog.py](../scripts/verify_backlog.py)).
 
 ### 3.2. Luật Trọng Lượng, Nhóm P0 & Công Thức ET 3 Thành Phần
-- **Vertical Slice Cap**: Mỗi task thực thi chỉ chạm **tối đa 1–2 màn hình/component độc lập** hoặc **1 luồng nghiệp vụ khép kín** có thể demo & nghiệm thu độc lập (cấm gom 3–4 màn hình hoàn chỉnh vào 1 task nhỏ).
+- **Vertical Slice Cap (Phân biệt theo độ phức tạp — tránh cắt vụn quá mức)**:
+  - **Màn hình phức tạp / tương tác (`3 - Medium` → `5 - Very High`)**: tối đa **`2` màn hình/luồng độc lập** mỗi task.
+  - **Trang tĩnh / OOTB nội dung đơn giản (`1 - Trivial` / `2 - Low`)**: được phép gộp tối đa **`4` trang** trong 1 task để tránh tạo quá nhiều PR nhỏ; nếu **`>= 5` trang** bắt buộc khai `**Slice-Waiver:** <lý do>`.
+- **Baseline Already Built Check (Chống tính trùng giờ)**: Trước khi chốt `BE/FE` hours ở Chặng 4, bắt buộc kiểm tra `git log` và các file đã có trên nhánh tích hợp; ghi rõ vào `**Baseline already built:**` để khấu trừ phần scaffold/snippet/template đã dựng sẵn từ PR trước.
 - **Nhóm Task P0 Bắt Buộc**: Luôn tính riêng task P0 cho **(1) `SPIKE` (nếu có Tầng Đỏ)** và **(2) Foundation + CI/DX Guardrails** (lint, type-check, guard script, env validation, README/branch rules) để không bị lọt thành ticket phát sinh.
 - **Công thức ET 3 thành phần**:
   `Task Effort = Core Implementation + Edge Cases & 4 UI States (responsive, empty/error/rollback) + Self-Verification (V-01/V-02)`
@@ -93,13 +96,21 @@ Khi mở rộng hoặc sửa hệ thống đang chạy (Brownfield / In-Place Re
 | **P0 Setup** | `SPIKE-01` (nền tảng/gateway) hoặc CI/DX Guardrails & Repo Bootstrap | `3h – 6h` | Tách thành task riêng ở đầu `P0`, không nhồi ẩn vào task khác |
 | **LITE / Config** | Onboarding (`1h/người`), cài app, form config, schema metadata nhỏ (`Variant: LITE`) | `1h – 3h` | Dùng `template_task_lite.md`; không ép floor `3h–4h` của task `FULL` |
 
-### 3.5. Execution Packaging, Partner Blueprint Mode & Tracker Readiness
+### 3.5. AI-Discount Boundary (`>= 15%` Fallback Rule), Partner Blueprint Mode & Tracker Readiness
+- **Nguyên tắc Fallback tối thiểu `15%` & Ranh giới giảm giờ bằng AI**:
+  - **Mặc định an toàn:** Mọi dự toán có AI hỗ trợ **tự động giữ fallback tối thiểu `15%` trên mỗi task** (tức mức phân bổ tối đa `<= 85%` giờ gốc, giữ `>= 15%` làm buffer dự phòng lỗi nền tảng/trình duyệt/chỉnh sửa nhỏ).
+  - **Bảng ranh giới giảm giờ theo bản chất công việc:**
+    | Nhóm công việc | Mức giảm AI hợp lý | Lý do thực tế |
+    |---|:---:|---|
+    | Code thuần, script parse/seed, boilerplate UI, OOTB config lặp | **`-20%` → `-30%`** *(vẫn giữ fallback `>= 15%`)* | AI sinh mã & test khung nhanh gấp `2–3x`. |
+    | Tương tác phức tạp, đa thị trường, Responsive 4 breakpoints | **`-15%` (sàn fallback)** | AI code nhanh nhưng vẫn tốn giờ debug logic & pixel. |
+    | Làm sạch dữ liệu bẩn, QA hàng trăm URLs/PDFs, tùy biến CSS/JS quanh 3rd-party widget, consent mode / cross-domain, thiết bị thật | **Không cắt quá `-15%`** *(ưu tiên giữ `0%`–`-15%` reserve hiển thị)* | Nút thắt là dữ liệu thiếu/bẩn, widget ngoài tầm kiểm soát và QA thực địa — AI không thay thế được. |
 - **Chọn đúng biến thể task (`FULL` vs `LITE` vs `QA`)**:
   - `FULL` (`template_task.md`): tính năng/tương tác `> 3h`, cần Micro-DDL, 4 UI states và verification sâu. Khi dự án chạy ticket qua `process-task`, bỏ trống/lược bỏ các block log thực thi inline để tránh trùng vai với `tasks/<ID>/evidence/changelog/`.
   - `LITE` (`template_task_lite.md`): task cấu hình/tĩnh/onboarding `1h – 3h`, cắt bỏ boilerplate không liên quan (SQLi/double-click/Micro-DDL).
   - `QA` (`template_qa_subtask.md`): tạo **1-1 QA sub-ticket** cho mọi Dev task có `QA > 0h` (ma trận browser/device `100%` máy chính / `~30%` máy phụ, lịch nối tiếp sau Dev). Task thuần config `QA = 0h` không tạo sub-ticket.
 - **Tách rạch ròi Client-Facing vs Internal**: Mọi task có `## Out of scope` ngay đầu (chặn gold-plating trước khi code), `**Complexity:**` (`1 - Trivial` → `5 - Very High`) để PM cân tải, và khối `## Internal notes (Do not send to client)` ở cuối (nguồn ET/WBS, cảnh báo lệch Blueprint ↔ BID/SOW, trạng thái đồng bộ tracker).
-- **Partner Blueprint Mode (Không sinh thừa tài liệu)**: Khi đối tác đã bàn giao sẵn Blueprint (vd export Confluence/Notion), **bỏ qua** việc viết lại `docs/blueprint/` và `00_executive_summary.md`. Chỉ sinh: (1) báo cáo delta/gap so với Brief/WBS/SOW, (2) sổ `open_items.md` nếu còn điểm mở, và (3) bộ `docs/tasks/` bám trực tiếp link Blueprint gốc.
+- **Partner Blueprint Mode (Không sinh thừa tài liệu)**: Khi đối tác đã bàn giao sẵn Blueprint (vd export Confluence/Notion), **bỏ qua** việc viết lại `docs/blueprint/` và `00_executive_summary.md`. Chạy checklist đối soát 5 chiều [template_partner_blueprint_audit.md](../templates/04_review/template_partner_blueprint_audit.md) để sinh: (1) báo cáo delta/gap (SOW, WBS, Repo `main`, Open Items & Holiday/Approver Leave, Tracker), (2) sổ `open_items.md` nếu còn điểm mở, và (3) bộ `docs/tasks/` bám trực tiếp link Blueprint gốc.
 - **Tracker Sync Parity**: Khi đẩy task lên ClickUp/Jira/Teamwork, bắt buộc set cả **field có cấu trúc** (`Time estimate`, `Complexity`, `ET-*` fields, `Assignee`, `Start..Due`) — không chỉ dán số `Planned` bằng text trong description. Nếu một dòng WBS bị `close`/hủy sớm, phải ghi comment lý do ngay trên ticket.
 
 ---

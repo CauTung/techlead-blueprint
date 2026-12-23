@@ -22,7 +22,7 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 
 ---
 
-## 2. Hệ Thống 38 Biểu Mẫu + 3 Hub Profile Modules (`templates/` — 41 Files)
+## 2. Hệ Thống 39 Biểu Mẫu + 3 Hub Profile Modules (`templates/` — 42 Files)
 
 ### Nhóm 01 — Tài liệu Cốt lõi (`templates/01_core/`)
 - [template_spec.md](../templates/01_core/template_spec.md): Đặc tả yêu cầu `01_spec.md` (Scope, OOTB vs Custom, Day-0 Greenfield, Actors, Screen Inventory có `Retired`, F-xx, BR-xx, EARS AC-xx).
@@ -61,6 +61,7 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 - [template_clarification_matrix.md](../templates/04_review/template_clarification_matrix.md): **Bước CLARIFY** trước Gate 1 (`Self-Verifiable First`, hỏi ngược 5 chiều biên, `[Blocking]` vs `[Non-blocking]`).
 - [template_arb_critique.md](../templates/04_review/template_arb_critique.md): **Bước CHECKLIST** — Biên bản Dual ARB (`Lead BA` & `Principal SA`, 7 trục + 3 kịch bản đập phá).
 - [template_consistency_audit.md](../templates/04_review/template_consistency_audit.md): **Bước ANALYZE** cuối Chặng 4 ([verify_backlog.py](../scripts/verify_backlog.py) + soát chéo ngữ nghĩa 4 chiều Spec ↔ Hub ↔ Spokes ↔ Tasks).
+- [template_partner_blueprint_audit.md](../templates/04_review/template_partner_blueprint_audit.md): **Partner Blueprint Mode** — checklist đối soát 5 chiều (Blueprint ↔ SOW/Scope Delta, WBS/BID, Repo `main`, Open Items & Calendar, Tracker Parity).
 - [template_change_request_delta.md](../templates/04_review/template_change_request_delta.md): Báo cáo biến động phạm vi (`CR-xx`, Before/After Diff, Blast Radius).
 - [template_open_items.md](../templates/04_review/template_open_items.md): Sổ `tracking/open_items.md` (`OI-NN`, `WITH CLIENT`/`WITH TEAM`/`DECIDED` — nghiệp vụ, phạm vi, dữ liệu).
 - [template_design_flags.md](../templates/04_review/template_design_flags.md): `[Tier 2–3]` Sổ `tracking/design_flags.md` (`DF-NN` — tách riêng các điểm lệch UI/Figma khi dựng thật khỏi `OI-NN`, đánh số bất biến + `RESOLVED YYYY-MM-DD`).

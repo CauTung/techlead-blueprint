@@ -23,9 +23,10 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
         skill_sz = (SKILL_ROOT / "SKILL.md").stat().st_size
         self.assertLess(skill_sz, 20000, f"SKILL.md too large ({skill_sz} bytes)")
         template_files = [p for p in (SKILL_ROOT / "templates").rglob("*") if p.is_file()]
-        self.assertEqual(len(template_files), 41, f"Expected 41 template files, found {len(template_files)}")
+        self.assertEqual(len(template_files), 42, f"Expected 42 template files, found {len(template_files)}")
         self.assertTrue((SKILL_ROOT / "templates/05_execution/template_task_lite.md").is_file())
         self.assertTrue((SKILL_ROOT / "templates/05_execution/template_qa_subtask.md").is_file())
+        self.assertTrue((SKILL_ROOT / "templates/04_review/template_partner_blueprint_audit.md").is_file())
         self.assertTrue((SKILL_ROOT / "adapters/shopify/HORIZON_GOTCHAS.md").is_file())
         cfg_path = SKILL_ROOT / "templates/01_core/template_project_config.json"
         self.assertTrue(cfg_path.is_file())
@@ -1001,6 +1002,95 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
             )
             self.assertNotEqual(res_bad.returncode, 0)
             self.assertIn("invalid Complexity", res_bad.stdout + res_bad.stderr)
+
+    def test_19_v210_slice_cap_ai_boundary_and_partner_audit(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("verify_backlog", VERIFY_BACKLOG)
+        vb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(vb)
+
+        self.assertEqual(vb.parse_screen_codes("SCR-05/07/08/09"), ["SCR-05", "SCR-07", "SCR-08", "SCR-09"])
+        self.assertEqual(vb.parse_screen_codes("SCR-01..03, SCR-05"), ["SCR-01", "SCR-02", "SCR-03", "SCR-05"])
+
+        audit_tpl = (SKILL_ROOT / "templates/04_review/template_partner_blueprint_audit.md").read_text(encoding="utf-8")
+        bp_ref = (SKILL_ROOT / "references/reasoning_slicing_rollout.md").read_text(encoding="utf-8")
+        self.assertIn("Partner Blueprint Audit", audit_tpl)
+        self.assertIn("AI-Discount Boundary", bp_ref)
+        self.assertIn("15%", bp_ref)
+        for banned in ("wgtcore", "wgentech", "30 seconds", "3ssm", "overdose"):
+            self.assertNotIn(banned, audit_tpl.lower())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = pathlib.Path(tmp) / "docs"
+            (docs / "tasks").mkdir(parents=True)
+            (docs / "tracking").mkdir(parents=True)
+            (docs / "tracking/open_items.md").write_text(
+                "| ID | Topic | Status |\n| --- | --- | --- |\n| `OI-01` | Copy | `DECIDED` |\n",
+                encoding="utf-8",
+            )
+            # 1) 4 static 2-Low pages PASS with Reserve Pool
+            (docs / "tasks/T-01-static.md").write_text(
+                "# T-01 · Static\n**Variant:** FULL\n**Complexity:** 2 - Low\n**Readiness:** READY\n"
+                "**Effort:** BE `0h`, FE `6h`\n**Screens:** SCR-05/07/08/09\n"
+                "## Out of scope\n- Extra\n## Acceptance criteria\n- T-01-AC1: ok\n"
+                "## Verification\n- V-02\n## Internal notes (Do not send to client)\n- WBS 1\n",
+                encoding="utf-8",
+            )
+            (docs / "tasks/backlog.md").write_text(
+                "Quỹ dự phòng Dev: 2h\n\n"
+                "| Mã Task | Title | Effort (`BE / FE`) | File |\n| --- | --- | --- | --- |\n"
+                "| **`T-01`** | Static | `0h / 6h` | [T-01](./T-01-static.md) |\n",
+                encoding="utf-8",
+            )
+            ok = subprocess.run(
+                ["python3", str(VERIFY_BACKLOG), "--backlog", str(docs / "tasks/backlog.md"), "--profile", "B", "--check-packaging"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+            # 2) 3 Medium screens without waiver + DRAFT pointing to DECIDED OI-01 + missing Reserve/UAT must FAIL
+            (docs / "tasks/T-01-static.md").write_text(
+                "# T-01 · Complex\n**Variant:** FULL\n**Complexity:** 3 - Medium\n**Readiness:** DRAFT (OI-01)\n"
+                "**Effort:** BE `0h`, FE `6h`\n**Screens:** SCR-01, SCR-02, SCR-03\n"
+                "## Acceptance criteria\n- T-01-AC1: ok\n## Verification\n- V-02\n",
+                encoding="utf-8",
+            )
+            (docs / "tasks/backlog.md").write_text(
+                "| Mã Task | Title | Effort (`BE / FE`) | File |\n| --- | --- | --- | --- |\n"
+                "| **`T-01`** | Complex | `0h / 6h` | [T-01](./T-01-static.md) |\n",
+                encoding="utf-8",
+            )
+            bad = subprocess.run(
+                ["python3", str(VERIFY_BACKLOG), "--backlog", str(docs / "tasks/backlog.md"), "--profile", "B", "--check-packaging"],
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(bad.returncode, 0)
+            out = bad.stdout + bad.stderr
+            self.assertIn("exceeds slice cap 2", out)
+            self.assertIn("missing '## Out of scope'", out)
+            self.assertIn("missing '## Internal notes'", out)
+            self.assertIn("already DECIDED", out)
+            self.assertIn("missing both a documented Reserve Pool", out)
+
+            # 3) Adding Slice-Waiver clears the slice cap error
+            (docs / "tasks/T-01-static.md").write_text(
+                "# T-01 · Complex\n**Variant:** FULL\n**Complexity:** 3 - Medium\n**Readiness:** READY\n"
+                "**Slice-Waiver:** Shared single-template layout\n"
+                "**Effort:** BE `0h`, FE `6h`\n**Screens:** SCR-01, SCR-02, SCR-03\n"
+                "## Out of scope\n- Extra\n## Acceptance criteria\n- T-01-AC1: ok\n"
+                "## Verification\n- V-02\n## Internal notes (Do not send to client)\n- WBS 1\n",
+                encoding="utf-8",
+            )
+            (docs / "tasks/backlog.md").write_text(
+                "Reserve Pool: 2h\n\n| Mã Task | Title | Effort (`BE / FE`) | File |\n| --- | --- | --- | --- |\n"
+                "| **`T-01`** | Complex | `0h / 6h` | [T-01](./T-01-static.md) |\n",
+                encoding="utf-8",
+            )
+            ok2 = subprocess.run(
+                ["python3", str(VERIFY_BACKLOG), "--backlog", str(docs / "tasks/backlog.md"), "--profile", "B", "--check-packaging"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(ok2.returncode, 0, ok2.stdout + ok2.stderr)
 
 
 if __name__ == "__main__":

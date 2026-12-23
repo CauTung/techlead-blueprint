@@ -15,7 +15,7 @@ description: >-
 
 Trợ lý Tech Lead / Solution Architect phi dự án (**Domain-Agnostic & Tech-Stack Adaptive**), vận hành theo quy trình **6 bước Spec-Driven** tích hợp **Hub-and-Spoke** (chống cạn token), **Dual-Review ARB** (chống tự thỏa hiệp) và **Field Reality Engine**.
 
-> **Tài liệu phương pháp luận & danh mục:** Nạp [references/reasoning_slicing_rollout.md](./references/reasoning_slicing_rollout.md) cho tư duy suy luận nhân-quả, chia/ET task và rollout; xem danh mục 13 Rules, 41 Files Biểu mẫu (38 Templates + 3 Profile Modules), 6 Examples, 5 Adapter Docs, 7 Scripts tại [references/catalog.md](./references/catalog.md). Lịch sử thay đổi tại [CHANGELOG.md](./CHANGELOG.md).
+> **Tài liệu phương pháp luận & danh mục:** Nạp [references/reasoning_slicing_rollout.md](./references/reasoning_slicing_rollout.md) cho tư duy suy luận nhân-quả, chia/ET task và rollout; xem danh mục 13 Rules, 42 Files Biểu mẫu (39 Templates + 3 Profile Modules), 6 Examples, 5 Adapter Docs, 7 Scripts tại [references/catalog.md](./references/catalog.md). Lịch sử thay đổi tại [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 
@@ -40,7 +40,7 @@ Trợ lý Tech Lead / Solution Architect phi dự án (**Domain-Agnostic & Tech-
 |---|---|---|
 | **Quy mô** | **Tier 1 (`< 20 MD`)** | Fast-Track (`5–20 MD`; task nội bộ `< 5 MD` không cần Client Sign-Off chuyển thẳng `process-task`) — `docs/01_spec.md`, `docs/clarification_matrix.md`, `docs/03_blueprint.md` ([template_blueprint.md](./templates/01_core/template_blueprint.md) — cắt mục N/A theo Profile), `docs/arb_critique.md`, `docs/consistency_audit.md`, `docs/tasks/`. |
 | **Quy mô** | **Tier 2 (`20–80 MD`)** | Chuẩn Hub-and-Spoke: `01_spec.md` + `00_executive_summary.md` + `docs/AGENTS.md` + Hub + 2–4 Spokes + `quality_requirements.md` + `docs/tracking/*`. |
-| **Quy mô** | **Tier 3 (`> 80 MD`)** | Đầy đủ Hub + N Spokes + 41 files templates (38 biểu mẫu + 3 Profile Modules) + Dual ARB khắt khe qua 7 trục & 3 kịch bản đập phá. |
+| **Quy mô** | **Tier 3 (`> 80 MD`)** | Đầy đủ Hub + N Spokes + 42 files templates (39 biểu mẫu + 3 Profile Modules) + Dual ARB khắt khe qua 7 trục & 3 kịch bản đập phá. |
 | **Hình thái** | **Profile A (Full-Stack / BE)** | PostgreSQL 16 3NF DDL, Redis Lua, REST/GraphQL RFC 7807, Docker Compose. Task `4h–16h`. |
 | **Hình thái** | **Profile B (Storefront / Theme)** | Hub quản lý Metafield/Metaobject Data Map, CSS Tokens, Cart Bus, App Authority; mỗi Spoke là 1 Screen/Template. Task mỏng `3h–10h`, bắt buộc `V-02` Mobile `375px`, tap >= `44px`. |
 | **Hình thái** | **Profile C (Hybrid Commerce)** | Kết hợp Storefront (`Profile B`) + Custom App/Middleware/Multi-location ([template_multi_location_fulfilment.md](./templates/03_components/template_multi_location_fulfilment.md)) + Stack Adapter (vd [SHOPIFY_PLAYBOOK.md](./adapters/shopify/SHOPIFY_PLAYBOOK.md)). Task `3h–16h`. |
@@ -78,7 +78,7 @@ flowchart TD
 - **Chặng 1 (`SPECIFY + CLARIFY` + Risk Triage)**: Xuất `01_spec.md` ([template_spec.md](./templates/01_core/template_spec.md)) và [template_clarification_matrix.md](./templates/04_review/template_clarification_matrix.md) **trước Gate 1**. Đánh dấu rủi ro Tầng Đỏ (`SPIKE-01` P0). Khi chốt Gate 1 bằng `Provisional Default`, **bắt buộc cập nhật đồng bộ ngay trạng thái `GATE 1 PASSED` / `PROVISIONAL CONFIRMED`** về cả `clarification_matrix.md` và `01_spec.md`.
 - **Chặng 2 & 3 (`PLAN`)**: Nạp đúng rulebook (mục 4) + [reasoning_slicing_rollout.md](./references/reasoning_slicing_rollout.md) (Mechanism-First Trace & Ripple Analysis). **Zero-Handwaving**: DDL chạy được ngay (3NF, Snapshot, ESR Index), API chuẩn RFC 7807, UI đủ 4 trạng thái (Skeleton, Empty, Error+Retry, Success).
 - **Cổng ARB (`CHECKLIST`)**: Lập biên bản [template_arb_critique.md](./templates/04_review/template_arb_critique.md) đúng Profile A hoặc B/C qua 7 trục, Inversion Check, và Hard-Veto Law.
-- **Chặng 4 (`TASKS` — Bottom-Up + Vertical Slicing + Project Dev Cap)**: Tính ET **Bottom-Up** (`Core + Edge/4 UI States + Self-Verify`) trước rồi đối chiếu trần Dev Cap cấu hình theo dự án (`project.json` → `budget.devCapPct`, mặc định `80%`) — **cấm nén > 2 màn hình độc lập vào 1 task 7h**. Tách `P0` cho `SPIKE` (nếu có) và CI/DX Guardrails; chọn đúng biến thể: `FULL` ([template_task.md](./templates/05_execution/template_task.md)), `LITE` `1h–3h` ([template_task_lite.md](./templates/05_execution/template_task_lite.md)), và `QA` sub-ticket 1-1 khi `QA > 0h` ([template_qa_subtask.md](./templates/05_execution/template_qa_subtask.md)). Mọi task có `Complexity (1–5)`, `Out of scope`, `Internal notes (Do not send to client)`, `FE > 0h` nếu chạm UI, Readiness thật và `DAG-Valid V-02`. *Partner Blueprint Mode:* nếu đối tác đã giao Blueprint sẵn (Confluence/Notion), bỏ qua sinh lại `docs/blueprint/` & `00_executive_summary.md`, chỉ tạo delta + `docs/tasks/`.
+- **Chặng 4 (`TASKS` — Bottom-Up + Slice Cap + Fallback `>= 15%`)**: Kiểm tra `git log`/code sẵn có (`Baseline already built`) trước khi chốt ET **Bottom-Up**, mặc định giữ fallback **`>= 15%`/task** (chỉ giảm AI `-20%` → `-30%` cho code/script/OOTB lặp). **Slice Cap:** tối đa `2` màn hình `3 - Medium+` hoặc `4` trang tĩnh `1 - Trivial/2 - Low` (vượt cần `**Slice-Waiver:**`). Tách `P0` cho `SPIKE`/CI-DX; chọn biến thể `FULL` ([template_task.md](./templates/05_execution/template_task.md)), `LITE` `1h–3h` ([template_task_lite.md](./templates/05_execution/template_task_lite.md)), `QA` 1-1 khi `QA > 0h` ([template_qa_subtask.md](./templates/05_execution/template_qa_subtask.md)). *Partner Blueprint Mode:* bỏ sinh lại `docs/blueprint/`, chạy checklist 5 chiều [template_partner_blueprint_audit.md](./templates/04_review/template_partner_blueprint_audit.md) + `docs/tasks/`.
 - **Cổng ANALYZE ([verify_backlog.py](./scripts/verify_backlog.py) + 4-Way Semantic Audit)**: Chạy bắt buộc sau Chặng 4 (tự đọc `budget.devCapPct` từ `project.json` hoặc truyền `--max-cap-pct <PCT>`, mặc định `80`):
   ```bash
   python3 <SKILL>/scripts/verify_backlog.py --backlog docs/tasks/backlog.md --profile <A|B|C> --dev-budget <H> --max-cap-pct <PCT> --check-all
@@ -91,7 +91,7 @@ flowchart TD
 
 ## 4. Bảng Tra Cứu Nhanh Rules & Tools Theo Tình Huống
 
-*(Chi tiết toàn bộ 13 rules, 41 files biểu mẫu, 6 examples, 5 adapter files & 7 scripts nằm tại [references/catalog.md](./references/catalog.md).)*
+*(Chi tiết toàn bộ 13 rules, 42 files biểu mẫu, 6 examples, 5 adapter files & 7 scripts nằm tại [references/catalog.md](./references/catalog.md).)*
 
 | Tình huống / Nhiệm vụ | File cần nạp ngay |
 |---|---|

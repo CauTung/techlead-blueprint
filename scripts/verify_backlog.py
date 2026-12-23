@@ -35,6 +35,8 @@ EFFORT_RE = re.compile(
 )
 VARIANT_RE = re.compile(r'\*\*Variant:\*\*\s*`?(FULL|LITE|QA)`?', re.IGNORECASE)
 COMPLEXITY_RE = re.compile(r'\*\*Complexity:\*\*\s*`?([^|\n`]+?)`?\s*$', re.MULTILINE)
+SCREENS_RE = re.compile(r'\*\*Screens:\*\*\s*([^\n]+)')
+SLICE_WAIVER_RE = re.compile(r'\*\*Slice-Waiver:\*\*\s*`?([^|\n`]+?)`?\s*$', re.MULTILINE)
 VALID_COMPLEXITY = {
     "1 - Trivial",
     "2 - Low",
@@ -42,8 +44,9 @@ VALID_COMPLEXITY = {
     "4 - High",
     "5 - Very High",
 }
+SIMPLE_COMPLEXITY = {"1 - Trivial", "2 - Low"}
 LITE_HOURS = (1.0, 3.0)
-READINESS_RE = re.compile(r'\*\*Readiness:\*\*\s*`?([A-Z0-9_-]+)`?')
+READINESS_RE = re.compile(r'\*\*Readiness:\*\*\s*`?([A-Z0-9_-]+)(?:\s*\(([^)]+)\))?`?')
 LOCAL_LEAK_RE = re.compile(r'(file:///|/var/www/html|/home/[A-Za-z0-9._-]+/|/Users/[A-Za-z0-9._-]+/|[A-Za-z]:\\Users\\)')
 IMG_LINK_RE = re.compile(r'!\[[^\]]*\]\((images/[^)]+)\)')
 OI_CODE_RE = re.compile(r'\bOI-\d+\b')
@@ -171,16 +174,55 @@ def parse_backlog_rows(text: str) -> list[tuple[str, str, str, str]]:
     return ROW_RE.findall(text)
 
 
-def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str]):
+def parse_screen_codes(raw: str) -> list[str]:
+    """Expand compact SCR lists like 'SCR-05/07/08/09', 'SCR-01..04', or 'SCR-03, SCR-04'."""
+    if not raw:
+        return []
+    found: list[str] = []
+    seen: set[str] = set()
+
+    def _add(num: int):
+        code = f"SCR-{num:02d}"
+        if code not in seen:
+            seen.add(code)
+            found.append(code)
+
+    for m in re.finditer(r'\bSCR-(\d+)(?:\s*\.\.\s*(?:SCR-)?(\d+)|((?:/\d+)+))?', raw, re.IGNORECASE):
+        start_n = int(m.group(1))
+        if m.group(2):
+            end_n = int(m.group(2))
+            if end_n >= start_n and (end_n - start_n) <= 50:
+                for n in range(start_n, end_n + 1):
+                    _add(n)
+            else:
+                _add(start_n)
+        elif m.group(3):
+            _add(start_n)
+            for part in m.group(3).split("/"):
+                if part.strip().isdigit():
+                    _add(int(part.strip()))
+        else:
+            _add(start_n)
+    return found
+
+
+def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str], docs_root: pathlib.Path | None = None):
     text = backlog_path.read_text(encoding="utf-8")
     rows = parse_backlog_rows(text)
     if not rows:
         print(f"ERROR: No task rows parsed in {backlog_path}", file=sys.stderr)
         sys.exit(1)
 
+    oi_truth: dict[str, str] = {}
+    if docs_root:
+        oi_tracker = docs_root / "tracking" / "open_items.md"
+        if oi_tracker.exists():
+            oi_truth = parse_open_items_status(oi_tracker)
+
     total_be = 0.0
     total_fe = 0.0
     total_qa = 0.0
+    has_uat_or_cutover = False
 
     for task_id, b_be_s, b_fe_s, link_target in rows:
         b_be, b_fe = float(b_be_s), float(b_fe_s)
@@ -191,9 +233,12 @@ def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str]):
             errors.append(f"{task_id}: linked file missing -> {link_target}")
             continue
         content = p.read_text(encoding="utf-8")
+        if re.search(r'\b(uat|cutover|handover|go-live|golive)\b', f"{p.name}\n{content[:300]}", re.IGNORECASE):
+            has_uat_or_cutover = True
         vm = VARIANT_RE.search(content)
         variant = vm.group(1).upper() if vm else "FULL"
         cm = COMPLEXITY_RE.search(content)
+        cval = ""
         if cm:
             cval = cm.group(1).strip()
             if cval not in VALID_COMPLEXITY:
@@ -233,8 +278,48 @@ def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str]):
                         )
                         break
 
+        if args.check_packaging:
+            if not cval:
+                errors.append(f"{task_id}: missing '**Complexity:**' (required under --check-packaging)")
+            if variant in ("FULL", "LITE") and "## Out of scope" not in content and "## Out of Scope" not in content:
+                errors.append(f"{task_id}: missing '## Out of scope' section (required under --check-packaging)")
+            if "## Internal notes" not in content:
+                errors.append(f"{task_id}: missing '## Internal notes' section (required under --check-packaging)")
+            if variant == "QA":
+                if "**Parent Task:**" not in content:
+                    errors.append(f"{task_id}: QA task missing '**Parent Task:**'")
+                if "## Test matrix" not in content:
+                    errors.append(f"{task_id}: QA task missing '## Test matrix'")
+
+            # Complexity-aware Vertical Slice Cap (2 for complex, 4 for simple/static OOTB)
+            sm = SCREENS_RE.search(content)
+            screens = parse_screen_codes(sm.group(1)) if sm else []
+            cap = 4 if cval in SIMPLE_COMPLEXITY else 2
+            wm = SLICE_WAIVER_RE.search(content)
+            has_waiver = bool(wm and wm.group(1).strip() and not wm.group(1).strip().startswith("<"))
+            if len(screens) > cap and not has_waiver:
+                errors.append(
+                    f"{task_id}: {len(screens)} screens ({','.join(screens)}) exceeds slice cap {cap} for Complexity '{cval or 'UNSET'}' without **Slice-Waiver:**"
+                )
+
+            # DRAFT (OI-xx) drift check against open_items.md
+            if rm and rm.group(1) == "DRAFT" and rm.group(2) and oi_truth:
+                for code in OI_CODE_RE.findall(rm.group(2)):
+                    st = oi_truth.get(code)
+                    if st is None:
+                        errors.append(f"{task_id}: Readiness DRAFT references unknown {code} (missing in open_items.md)")
+                    elif st == "DECIDED":
+                        errors.append(f"{task_id}: Readiness DRAFT references {code} which is already DECIDED")
+
         total_be += b_be
         total_fe += b_fe
+
+    if args.check_packaging:
+        has_reserve = bool(re.search(r'(quỹ dự phòng|reserve\s*pool|reserved\s*pool)', text, re.IGNORECASE))
+        if not has_uat_or_cutover and not has_reserve:
+            errors.append(
+                "Backlog packaging gap: missing both a documented Reserve Pool and any UAT/Cutover/Handover task"
+            )
 
     total = total_be + total_fe
     qa_suffix = f" | QA={total_qa:g}h" if total_qa > 0 else ""
@@ -759,6 +844,11 @@ def main():
         help="Verify active 01_spec.md IDs traceability, Hub DDL vs task Micro-DDL, JS namespaces, and file refs",
     )
     parser.add_argument(
+        "--check-packaging",
+        action="store_true",
+        help="Enforce v2.9/v2.10 task packaging: Complexity, Out of scope, Internal notes, complexity-aware SCR slice cap, DRAFT OI sanity, and Reserve/UAT presence",
+    )
+    parser.add_argument(
         "--check-all",
         action="store_true",
         help="Run all optional gates (--check-hygiene --check-sync --check-consistency)",
@@ -825,7 +915,7 @@ def main():
         args.cap_source = "default"
 
     if backlog_path:
-        check_backlog_tasks(backlog_path, args, errors)
+        check_backlog_tasks(backlog_path, args, errors, docs_root=docs_root)
     if args.check_all or args.check_hygiene:
         check_hygiene(docs_root, args.forbidden, errors)
     if args.check_all or args.check_sync:

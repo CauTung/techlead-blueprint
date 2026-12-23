@@ -17,6 +17,8 @@ Mọi task bắt buộc tuân thủ quy chuẩn tác chiến thực địa theo 
 **Acceptance dependencies:** <COMMA_SEPARATED_OPEN_TASK_IDS_OR_NONE>
 **Group:** <GROUP_LETTER> · <GROUP_NAME>
 **Effort:** BE `<X>h`, FE `<Y>h`, QA `<Z>h` *(QA tách riêng ngoài Dev Cap; Bottom-Up = Core + Edge/4 UI States + Self-Verify; bắt buộc FE > 0h nếu Scope chạm .tsx/.jsx/.vue/.svelte/.html/.css/.liquid hoặc UI .js)*
+**Baseline already built:** <NONE | SHORT_HASH / PR_REF — liệt kê phần đã merge cần khấu trừ khỏi ET>
+**Slice-Waiver:** <OPTIONAL — bắt buộc nếu `FULL` gộp > 2 màn hình `3-Medium+` hoặc > 4 màn hình `1-Trivial/2-Low`>
 **Assignee / Window:** <DEV_OWNER_OR_TBD> · `YYYY-MM-DD` → `YYYY-MM-DD`
 **Screens:** <SCREEN_CODES_AND_ROUTES>
 **Feature doc:** `<PATH_TO_FEATURE_DOC_OR_SPEC>`

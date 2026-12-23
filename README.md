@@ -31,10 +31,10 @@ techlead-blueprint/
 ├── .gitignore                # Loại trừ cache, artifact nội bộ & file runtime cục bộ
 ├── .gitattributes            # Chuẩn hóa LF line endings cho code & markdown
 ├── references/
-│   ├── catalog.md            # Danh mục 13 Rules, 41 Files Biểu mẫu, Examples & Scripts
+│   ├── catalog.md            # Danh mục 13 Rules, 42 Files Biểu mẫu, Examples & Scripts
 │   └── reasoning_slicing_rollout.md # Suy luận logic, ET Anchor, Vertical Slicing & Rollout
 ├── rules/                    # 13 Sổ tay quy chuẩn kỹ thuật (01..13)
-├── templates/                # 41 Files (38 Biểu mẫu + 3 Hub Profile Modules)
+├── templates/                # 42 Files (39 Biểu mẫu + 3 Hub Profile Modules)
 ├── adapters/shopify/         # Stack Adapter Shopify (Playbook, Extensibility/API, Horizon Gotchas, Presets)
 ├── scripts/                  # 7 CLI tools tự động hóa khảo sát, verify & xuất PDF
 ├── tests/                    # Bộ regression test cố định cho scripts & templates

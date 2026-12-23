@@ -13,6 +13,7 @@ Dùng biến thể **`LITE`** cho các task ngắn **`1h – 3h`** không có st
 **Start dependencies:** <COMMA_SEPARATED_TASK_IDS_OR_NONE>
 **Group:** <P0 | GROUP_LETTER> · <GROUP_NAME>
 **Effort:** BE `<X>h`, FE `<Y>h`, QA `<Z>h` *(QA `0h` = không tạo QA sub-ticket riêng)*
+**Baseline already built:** <NONE | SHORT_HASH / PR_REF — khấu trừ phần đã có trên branch tích hợp>
 **Assignee / Window:** <OWNER_OR_TBD> · `YYYY-MM-DD` → `YYYY-MM-DD`
 **Feature doc:** `<RELATIVE_PATH_TO_SPEC_OR_EXTERNAL_BLUEPRINT_LINK>`
 
