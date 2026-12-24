@@ -1092,6 +1092,55 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
             )
             self.assertEqual(ok2.returncode, 0, ok2.stdout + ok2.stderr)
 
+    def test_20_v211_companion_workspace_cold_arb_and_horizon_gotchas(self):
+        skill_path = SKILL_ROOT / "SKILL.md"
+        skill_txt = skill_path.read_text(encoding="utf-8")
+        self.assertLessEqual(len(skill_txt.splitlines()), 120, "SKILL.md exceeded 120 lines")
+        self.assertLess(skill_path.stat().st_size, 20000, "SKILL.md exceeded 20KB")
+        for needle in ("cold-start", "githooks", "Isolated Companion Docs Workspace", "--out", "100% UAT/Handover"):
+            self.assertIn(needle, skill_txt)
+
+        hg_txt = (SKILL_ROOT / "adapters/shopify/HORIZON_GOTCHAS.md").read_text(encoding="utf-8")
+        for needle in (
+            "theme-check-baseline.json",
+            "Stylesheet Subsetting",
+            "product.url",
+            "Global Catalogue Leak Guard",
+            "variant-picker.js",
+            "context.<market>.json",
+        ):
+            self.assertIn(needle, hg_txt)
+
+        bp_ref = (SKILL_ROOT / "references/reasoning_slicing_rollout.md").read_text(encoding="utf-8")
+        for needle in (
+            "Cold-Start Subagent Enforcement",
+            ".husky/",
+            "Isolated Companion Docs Workspace",
+            ".git/info/exclude",
+            "Canonical BID",
+            "100%",
+        ):
+            self.assertIn(needle, bp_ref)
+
+        audit_tpl = (SKILL_ROOT / "templates/04_review/template_partner_blueprint_audit.md").read_text(encoding="utf-8")
+        for needle in ("Implementation-Ready", "VENDOR-DELTA.md", ".git/info/exclude", "githooks"):
+            self.assertIn(needle, audit_tpl)
+
+        changelog_txt = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("## `v2.11.0`", changelog_txt)
+
+        # Ensure zero agency/client leaks in updated files
+        for name, txt in (
+            ("SKILL.md", skill_txt),
+            ("HORIZON_GOTCHAS.md", hg_txt),
+            ("reasoning_slicing_rollout.md", bp_ref),
+            ("template_partner_blueprint_audit.md", audit_tpl),
+            ("CHANGELOG.md", changelog_txt),
+        ):
+            low = txt.lower()
+            for banned in ("wgtcore", "wgentech", "30 seconds", "3ssm", "overdose", "jennyktran", "jenyktran"):
+                self.assertNotIn(banned, low, f"Confidentiality leak '{banned}' in {name}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

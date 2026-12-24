@@ -1,5 +1,13 @@
 # Changelog — `techlead-blueprint`
 
+## `v2.11.0` — `2026-12-24`
+- **Partner-Repo Implementation-Ready Workflow, Cold-Start Dual ARB, Git Hooks/Baseline Audit & Horizon 4.0 Gotchas:**
+  - Cập nhật [adapters/shopify/HORIZON_GOTCHAS.md](./adapters/shopify/HORIZON_GOTCHAS.md): bổ sung `theme-check-baseline.json` đóng băng theo chuỗi/dòng (§2), `Stylesheet Subsetting` + `product.url` cho subfolder Markets, `Global Catalogue Leak Guard` (`#search-modal` + transactional JS), `Multi-Market Context Parity & Empty-State Placeholders` (`templates/*.context.<market>.json`, 8 dummy cards / blank accordions) (§3.1), và `Variant Picker Fallback Freeze` (`variant-picker.js` + `hide_variants: true`) (§6).
+  - Cập nhật [references/reasoning_slicing_rollout.md](./references/reasoning_slicing_rollout.md): thêm **Cold-Start Subagent Enforcement** (§1.4), quét `.husky/`, `scripts/githooks/`, `*baseline*.json` & bảng **Internal ↔ Partner Tracker ID Mapping** (§2.1), tách **Build Cap vs Fixed 100% Delivery Buckets (UAT/Handover)** & đối soát 3 cột từ sheet WBS gốc (§3.1), nâng cấp **Partner Blueprint Mode** (bắt buộc 4 file lock kỹ thuật + `docs/tasks/specs/`) và bổ sung **Isolated Companion Docs Workspace** (`../<project>-docs/` + `.git/info/exclude`, không sửa `.gitignore`) (§3.5).
+  - Cập nhật [templates/04_review/template_partner_blueprint_audit.md](./templates/04_review/template_partner_blueprint_audit.md): mở rộng checklist hàng 2 & 3 (3 cột từ WBS gốc, Git Hooks, Lint Baselines) và thêm §5 **Bộ Lock Files Implementation-Ready Bắt Buộc**.
+  - Cập nhật gọn [SKILL.md](./SKILL.md) (giữ `<= 120` dòng) đồng bộ cold-start Dual ARB, Pha 0 `.husky/githooks` + `*baseline*.json`, Partner Mode/Isolated Companion Workspace, và cờ `--out <pdf_path>` của `build_blueprint_pdf.mjs`.
+  - Bổ sung `test_20_v211_companion_workspace_cold_arb_and_horizon_gotchas` vào [tests/test_skill_scripts.py](./tests/test_skill_scripts.py).
+
 ## `v2.10.0` — `2026-12-23`
 - **Automated Packaging Gate, Complexity-Aware Slice Cap, AI-Discount Boundary & Partner Audit:**
   - Nâng cấp [scripts/verify_backlog.py](./scripts/verify_backlog.py): bổ sung `parse_screen_codes()` (mở rộng `SCR-05/07/08/09`, `SCR-01..04`) và cờ `--check-packaging` (tùy chọn, không vỡ dự án cũ) kiểm tra:

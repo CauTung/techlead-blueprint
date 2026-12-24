@@ -33,6 +33,7 @@ Cấm trộn lẫn sự thật đã kiểm chứng với suy đoán. Mọi khẳ
 Thay vì tick checklist hình thức *"tài liệu đủ mục chưa"*, cả Lead BA và Principal SA bắt buộc trả lời:
 > *"Nếu đội Dev code đúng nguyên văn bản thiết kế này vào thứ Hai, **3 chỗ đầu tiên sẽ sập logic, rò rỉ dữ liệu/scope, hoặc chặn luồng chính trên Production là chỗ nào?**"*
 - Mọi giả định chạm giới hạn cứng nền tảng (**Platform Impossibility**), giả định lõi chưa kiểm chứng (`[SPIKE_REQUIRED]`), hoặc mâu thuẫn chéo giữa các tài liệu **BẮT BUỘC nhận `BLOCKER / REJECTED`** — cấm hạ cấp thành `WARNING` để thông qua.
+- **Cold-Start Subagent Enforcement**: Cổng ARB ưu tiên chạy qua **2 subagent độc lập khởi tạo sạch (cold-start)** — 1 Principal SA đọc trực tiếp live repo/codebase và 1 Lead BA/QA đọc trực tiếp raw source (brief/Confluence export/WBS) — thay vì tự chấm bài trong cùng cửa sổ ngữ cảnh vừa viết (chống *confirmation bias*).
 
 ---
 
@@ -43,7 +44,7 @@ Khi mở rộng hoặc sửa hệ thống đang chạy (Brownfield / In-Place Re
 1. **Callers & Dependents Audit**: Grep toàn repo tìm **100% nơi gọi** tới shared service, DB table, API route, hoặc UI component/template định sửa. Nếu thành phần được tái sử dụng ở nhiều ngữ cảnh (ví dụ: trang chính + modal + trang quản trị, hoặc Web + Mobile API) $\rightarrow$ bắt buộc thiết kế `Insertion Guard Contract` chống rò rỉ hành vi và tránh xung đột định danh.
 2. **Legacy Behavior & Interceptor Check**: Kiểm tra toàn bộ middleware, DB triggers, cron jobs, hoặc event listeners cũ (`click`, `submit`, `change`, global interceptors) đang bám vào cùng route/table/selector để biết rõ luồng hiện tại chạy sync hay async và cái nào sẽ xung đột với code mới.
 3. **Quantitative Data / Schema Audit**: Đọc trực tiếp migrations/schema thật hoặc chạy script thống kê dữ liệu mẫu (phân bố cột `NULL`, dữ liệu mồ côi, biến thể/option thực tế, kích thước bảng) — cấm giả định dữ liệu cũ là sạch hoặc đồng nhất.
-4. **CI/CD & Secret Hygiene Audit**: Kiểm tra cấu hình CI/CD (`.github/workflows/`, `.gitlab-ci.yml`, deploy scripts) tìm secret hardcoded, bộ test hiện có và quy trình release trước khi lập WBS.
+4. **CI/CD, Git Hooks, Lint Baselines & Secret Hygiene Audit**: Kiểm tra cấu hình CI/CD (`.github/workflows/`, `.gitlab-ci.yml`, deploy scripts) tìm secret hardcoded, bộ test hiện có và quy trình release; đồng thời bắt buộc quét **`.husky/`, `scripts/githooks/`** (regex commit message / định dạng ID tracker đối tác, author email domain, filename prefix linter) và **`*baseline*.json`** đóng băng theo chuỗi/số dòng trước khi lập WBS. Khi hệ thống quản lý task nội bộ khác tracker đối tác, lập bảng **Internal ↔ Partner Tracker ID Mapping** trong `shared_registry.md`.
 
 ### 2.2. Phân Tầng Rủi Ro Ngay Chặng 1 (`Risk-First Feasibility Triage`)
 - **Tầng Đỏ (Existential / Platform-Gated)**: Nếu sai sẽ làm sập kiến trúc cốt lõi *(vd: giới hạn cổng thanh toán/đa tiền tệ, API đối tác chưa test thực tế, migration bảng lớn có nguy cơ lock Production, xung đột cấu hình live với bên thứ ba)* $\rightarrow$ bắt buộc tách thành **Task `SPIKE-01` (P0)** hoàn tất trước khi chốt ADR và trước khi mở khóa các task phụ thuộc.
@@ -64,6 +65,9 @@ Khi mở rộng hoặc sửa hệ thống đang chạy (Brownfield / In-Place Re
    - *(A)* Đẩy tính năng ưu tiên thấp (`P2`) sang Phase sau;
    - *(B)* Giảm tùy biến về cấu hình mặc định nền tảng (`OOTB Settings`);
    - *(C)* Cập nhật `budget.devCapPct` trong `project.json` hoặc xin duyệt **Budget Waiver** bằng văn bản (ghi rõ lý do và truyền `--cap-waiver-reason` nếu vượt trần đang cấu hình trong `project.json` khi chạy [verify_backlog.py](../scripts/verify_backlog.py)).
+3. **Tách Build Cap vs Fixed 100% Delivery Buckets & Đối Soát Ngân Sách 3 Cột**:
+   - Các task build tuân theo trần phân bổ của dự án (vd khuyến nghị TB `~70%` / tối đa `80%` dev, `~90%` test để PM giữ quỹ `20–30%` backup); các bucket bàn giao cố định (**UAT & Handover**) giữ nguyên **100%** (không cắt theo build cap).
+   - Luôn đối soát ngân sách theo **3 cột tách biệt**: `Canonical BID` | `Current Tracker` | `Post-Baseline Rec.`, tách rõ khoản trừ **PR/Baseline credit** với khoản hạ về **Cap** để không trừ trùng. Với file BID Excel nhiều sheet, luôn cộng tổng từ **sheet WBS gốc** thay vì tin mù tab Summary (tránh lỗi lệch dòng công thức).
 
 ### 3.2. Luật Trọng Lượng, Nhóm P0 & Công Thức ET 3 Thành Phần
 - **Vertical Slice Cap (Phân biệt theo độ phức tạp — tránh cắt vụn quá mức)**:
@@ -110,7 +114,8 @@ Khi mở rộng hoặc sửa hệ thống đang chạy (Brownfield / In-Place Re
   - `LITE` (`template_task_lite.md`): task cấu hình/tĩnh/onboarding `1h – 3h`, cắt bỏ boilerplate không liên quan (SQLi/double-click/Micro-DDL).
   - `QA` (`template_qa_subtask.md`): tạo **1-1 QA sub-ticket** cho mọi Dev task có `QA > 0h` (ma trận browser/device `100%` máy chính / `~30%` máy phụ, lịch nối tiếp sau Dev). Task thuần config `QA = 0h` không tạo sub-ticket.
 - **Tách rạch ròi Client-Facing vs Internal**: Mọi task có `## Out of scope` ngay đầu (chặn gold-plating trước khi code), `**Complexity:**` (`1 - Trivial` → `5 - Very High`) để PM cân tải, và khối `## Internal notes (Do not send to client)` ở cuối (nguồn ET/WBS, cảnh báo lệch Blueprint ↔ BID/SOW, trạng thái đồng bộ tracker).
-- **Partner Blueprint Mode (Không sinh thừa tài liệu)**: Khi đối tác đã bàn giao sẵn Blueprint (vd export Confluence/Notion), **bỏ qua** việc viết lại `docs/blueprint/` và `00_executive_summary.md`. Chạy checklist đối soát 5 chiều [template_partner_blueprint_audit.md](../templates/04_review/template_partner_blueprint_audit.md) để sinh: (1) báo cáo delta/gap (SOW, WBS, Repo `main`, Open Items & Holiday/Approver Leave, Tracker), (2) sổ `open_items.md` nếu còn điểm mở, và (3) bộ `docs/tasks/` bám trực tiếp link Blueprint gốc.
+- **Partner Blueprint Mode (Không sinh thừa tài liệu, nhưng bắt buộc Implementation-Ready)**: Khi đối tác đã bàn giao sẵn Blueprint (vd export Confluence/Notion), **bỏ qua** việc viết lại `docs/blueprint/` và `00_executive_summary.md`. Chạy checklist đối soát 5 chiều [template_partner_blueprint_audit.md](../templates/04_review/template_partner_blueprint_audit.md), **bắt buộc sinh đủ 4 file lock kỹ thuật** (`arb_review_report.md`, `VENDOR-DELTA.md`, `shared_registry.md`, `quality_requirements.md`) cùng **spec chi tiết theo từng ticket** (`docs/tasks/specs/<ID>.md`) để Dev/QA triển khai được ngay thay vì chỉ dừng ở bản đối soát khung.
+- **Isolated Companion Docs Workspace (Cho repo bên thứ 3 bị khóa)**: Khi làm việc trên repo đối tác triển khai trực tiếp hoặc cấm commit tài liệu nội bộ (giới hạn dung lượng, CI/hooks chặt), tách toàn bộ tài liệu sang thư mục anh em `../<project>-docs/`, kèm script `scripts/link-workspace.sh` tạo symlink cục bộ qua `.git/info/exclude` (**tuyệt đối không sửa `.gitignore` của repo đối tác**), và bàn giao gói PDF + ZIP đánh phiên bản cho PM cho tới khi mirror lên Git nội bộ riêng.
 - **Tracker Sync Parity**: Khi đẩy task lên ClickUp/Jira/Teamwork, bắt buộc set cả **field có cấu trúc** (`Time estimate`, `Complexity`, `ET-*` fields, `Assignee`, `Start..Due`) — không chỉ dán số `Planned` bằng text trong description. Nếu một dòng WBS bị `close`/hủy sớm, phải ghi comment lý do ngay trên ticket.
 
 ---
