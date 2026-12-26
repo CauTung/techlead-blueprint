@@ -18,6 +18,10 @@
 1. **Allowlist & Forbidden Targets**: Khai báo `ALLOWED_TARGET_HOSTS` / `FORBIDDEN_STORES` ngay đầu script (chặn cứng ghi vào Live Prod khi đang chạy UAT/Staging).
 2. **Dry-Run Mặc định**: Chạy không truyền `--apply` chỉ in diff/plan và thống kê số bản ghi sẽ tạo/cập nhật; bắt buộc lưu **ID Mapping Ledger** (`source_id -> target_id`, `entity_type`, `checksum`, `migrated_at`) để chạy lại an toàn (**Idempotent Upsert**).
 3. **PII & Secret Hygiene**: Tuyệt đối không dump dữ liệu thật (email/SĐT/token) vào Git hoặc môi trường Dev công khai; dùng anonymize nếu seed Staging.
+4. **Khóa An Toàn Khi UAT Chứa Dữ Liệu Thật Chạy Song Song Live (`Parallel Pre-Launch Real-Data Safety Lock`)**: Nếu môi trường Đích/Transfer đã backfill khách hàng và đơn hàng thật để UAT trong khi hệ thống Nguồn vẫn đang giao dịch:
+   - **Tắt toàn bộ trigger thông báo khách hàng tự động** (email/SMS xác nhận đơn, vận chuyển, tài khoản) và **ngắt kết nối CRM / Marketing / Đơn vị vận chuyển / Ad Feeds** trên môi trường Đích cho tới đúng mốc Cutover.
+   - Bật cổng khóa truy cập công khai + `noindex` trong suốt giai đoạn chạy thử song song để tránh trùng lặp chỉ mục SEO với hệ thống Nguồn.
+   - **Cấm tuyệt đối** thao tác sửa trạng thái, hoàn tiền, giao hàng hoặc gửi thông báo lên các giao dịch lịch sử đã migrate; mọi giao dịch kiểm thử chỉ chạy trên tài khoản/dữ liệu test trung tính đã cô lập.
 
 ---
 

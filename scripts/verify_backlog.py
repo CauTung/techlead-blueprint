@@ -49,7 +49,11 @@ LITE_HOURS = (1.0, 3.0)
 READINESS_RE = re.compile(r'\*\*Readiness:\*\*\s*`?([A-Z0-9_-]+)(?:\s*\(([^)]+)\))?`?')
 LOCAL_LEAK_RE = re.compile(r'(file:///|/var/www/html|/home/[A-Za-z0-9._-]+/|/Users/[A-Za-z0-9._-]+/|[A-Za-z]:\\Users\\)')
 IMG_LINK_RE = re.compile(r'!\[[^\]]*\]\((images/[^)]+)\)')
-OI_CODE_RE = re.compile(r'\bOI-\d+\b')
+OI_CODE_RE = re.compile(r'\bOI-(?:[A-Z0-9]+-)?[A-Z]?\d+\b')
+CF_CODE_RE = re.compile(r'\bCF-(?:[A-Z0-9]+-)?\d+\b')
+PARTNER_ID_CELL_RE = re.compile(r'^[`*\s]*<?([A-Za-z0-9][A-Za-z0-9_-]*)>?[`*\s]*$')
+DT_PAIR_RE = re.compile(r'(\d+(?:\.\d+)?)\s*h?\s*/\s*(\d+(?:\.\d+)?)\s*h?', re.IGNORECASE)
+NON_UI_MARKER_RE = re.compile(r'\[non-ui\]', re.IGNORECASE)
 SQL_FENCE_RE = re.compile(r'```(?:sql|postgres|postgresql|mysql)\b(.*?)```', re.IGNORECASE | re.DOTALL)
 JS_FENCE_RE = re.compile(r'```(?:js|javascript|ts|typescript)\b(.*?)```', re.IGNORECASE | re.DOTALL)
 CREATE_TABLE_RE = re.compile(
@@ -218,6 +222,9 @@ def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str], doc
         oi_tracker = docs_root / "tracking" / "open_items.md"
         if oi_tracker.exists():
             oi_truth = parse_open_items_status(oi_tracker)
+        cf_tracker = docs_root / "tracking" / "scope_conflicts.md"
+        if cf_tracker.exists():
+            oi_truth.update(parse_open_items_status(cf_tracker, code_re=CF_CODE_RE))
 
     total_be = 0.0
     total_fe = 0.0
@@ -254,8 +261,13 @@ def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str], doc
             total_qa += f_qa
             if (b_be, b_fe) != (f_be, f_fe):
                 errors.append(f"{task_id}: backlog ({b_be}h/{b_fe}h) != file ({f_be}h/{f_fe}h)")
-            if f_fe == 0.0 and UI_SCOPE_RE.search(content):
-                errors.append(f"{task_id}: Scope creates/modifies UI/frontend files (.liquid/.css/.js) but FE=0h")
+            if f_fe == 0.0:
+                has_unwaived_ui = any(
+                    UI_SCOPE_RE.search(line) and not NON_UI_MARKER_RE.search(line)
+                    for line in content.splitlines()
+                )
+                if has_unwaived_ui:
+                    errors.append(f"{task_id}: Scope creates/modifies UI/frontend files (.liquid/.css/.js) but FE=0h")
 
         t = b_be + b_fe
         min_h, max_h = LITE_HOURS if variant == "LITE" else (args.min_task_h, args.max_task_h)
@@ -272,11 +284,22 @@ def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str], doc
             dep_block = re.search(r'## Dependencies and readiness(.*?)(?:\n## |\Z)', content, re.DOTALL)
             if dep_block:
                 for dep_line in dep_block.group(1).splitlines():
-                    if dep_line.startswith("|") and ("WITH CLIENT" in dep_line or "BLOCKED" in dep_line.upper()):
+                    upper_dep = dep_line.upper()
+                    if dep_line.startswith("|") and (
+                        "WITH CLIENT" in upper_dep or "WITH PARTNER" in upper_dep or "BLOCKED" in upper_dep
+                    ):
                         errors.append(
                             f"{task_id}: Readiness is READY while Dependencies table still has blocking/WITH CLIENT gate"
                         )
                         break
+
+        if (args.check_packaging or args.check_sync or args.check_all) and rm and rm.group(1) == "DRAFT" and rm.group(2) and oi_truth:
+            for code in OI_CODE_RE.findall(rm.group(2)) + CF_CODE_RE.findall(rm.group(2)):
+                st = oi_truth.get(code)
+                if st is None:
+                    errors.append(f"{task_id}: Readiness DRAFT references unknown {code} (missing in tracking register)")
+                elif st == "DECIDED":
+                    errors.append(f"{task_id}: Readiness DRAFT references {code} which is already DECIDED")
 
         if args.check_packaging:
             if not cval:
@@ -301,15 +324,6 @@ def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str], doc
                 errors.append(
                     f"{task_id}: {len(screens)} screens ({','.join(screens)}) exceeds slice cap {cap} for Complexity '{cval or 'UNSET'}' without **Slice-Waiver:**"
                 )
-
-            # DRAFT (OI-xx) drift check against open_items.md
-            if rm and rm.group(1) == "DRAFT" and rm.group(2) and oi_truth:
-                for code in OI_CODE_RE.findall(rm.group(2)):
-                    st = oi_truth.get(code)
-                    if st is None:
-                        errors.append(f"{task_id}: Readiness DRAFT references unknown {code} (missing in open_items.md)")
-                    elif st == "DECIDED":
-                        errors.append(f"{task_id}: Readiness DRAFT references {code} which is already DECIDED")
 
         total_be += b_be
         total_fe += b_fe
@@ -349,13 +363,17 @@ def check_backlog_tasks(backlog_path: pathlib.Path, args, errors: list[str], doc
 
 def check_hygiene(docs_root: pathlib.Path, forbidden_csv: str | None, errors: list[str]):
     files = sorted(docs_root.rglob("*.md"))
-    for extra in (
-        docs_root.parent / "AGENTS.md",
-        docs_root.parent / "project.json",
+    extra_candidates = [
+        docs_root / "project.json",
         docs_root / "blueprint" / "blueprint.config.json",
-    ):
-        if extra.exists():
+    ]
+    if docs_root.name == "docs":
+        extra_candidates.extend([docs_root.parent / "AGENTS.md", docs_root.parent / "project.json"])
+    seen_files = {f.resolve() for f in files}
+    for extra in extra_candidates:
+        if extra.exists() and extra.resolve() not in seen_files:
             files.append(extra)
+            seen_files.add(extra.resolve())
 
     forbidden_terms = [t.strip() for t in (forbidden_csv or "").split(",") if t.strip()]
     forbidden_re = re.compile("|".join(re.escape(t) for t in forbidden_terms), re.IGNORECASE) if forbidden_terms else None
@@ -380,18 +398,20 @@ def _parse_oi_status_cell(cell: str) -> str:
     cleaned = re.sub(r"[`*_]", "", cell).strip().upper()
     if not cleaned:
         return ""
-    if cleaned.startswith("DECIDED") or "PROVISIONAL CONFIRMED" in cleaned:
+    if cleaned.startswith("DECIDED") or cleaned.startswith("RESOLVED") or "PROVISIONAL CONFIRMED" in cleaned:
         return "DECIDED"
     if cleaned.startswith("WITH CLIENT"):
         return "WITH CLIENT"
-    if cleaned.startswith("WITH TEAM"):
+    if cleaned.startswith("WITH TEAM") or cleaned.startswith("WITH TECHLEAD"):
         return "WITH TEAM"
+    if cleaned.startswith("WITH PARTNER") or re.match(r"^WITH\s+[A-Z0-9][A-Z0-9_-]{1,20}$", cleaned):
+        return "WITH PARTNER"
     if cleaned == "OPEN" or cleaned.startswith("OPEN "):
         return "OPEN"
     return ""
 
 
-def parse_open_items_status(path: pathlib.Path) -> dict[str, str]:
+def parse_open_items_status(path: pathlib.Path, code_re: re.Pattern = OI_CODE_RE) -> dict[str, str]:
     statuses: dict[str, str] = {}
     section_status = ""
     status_col_idx: int | None = None
@@ -405,10 +425,12 @@ def parse_open_items_status(path: pathlib.Path) -> dict[str, str]:
             oi_col_idx = None
             if "WITH CLIENT" in upper:
                 section_status = "WITH CLIENT"
-            elif "DECIDED" in upper:
+            elif "DECIDED" in upper or "CLOSED" in upper or "VERIFIED" in upper or "RESOLVED" in upper:
                 section_status = "DECIDED"
-            elif "WITH TEAM" in upper:
+            elif "WITH TEAM" in upper or "WITH TECHLEAD" in upper:
                 section_status = "WITH TEAM"
+            elif "WITH PARTNER" in upper or re.search(r"\bWITH\s+[A-Z][A-Z0-9_-]{1,20}\b", upper):
+                section_status = "WITH PARTNER"
             else:
                 section_status = ""
             continue
@@ -421,28 +443,28 @@ def parse_open_items_status(path: pathlib.Path) -> dict[str, str]:
 
         # Detect header row column positions when present
         upper_cells = [re.sub(r"[`*_]", "", c).strip().upper() for c in cells]
-        if any(h in upper_cells for h in ("STATUS", "TRẠNG THÁI")) and not OI_CODE_RE.search(line):
+        if any(h in upper_cells for h in ("STATUS", "TRẠNG THÁI")) and not code_re.search(line):
             for idx, hdr in enumerate(upper_cells):
                 if hdr in ("STATUS", "TRẠNG THÁI") or "STATUS" in hdr or "TRẠNG THÁI" in hdr:
                     status_col_idx = idx
-                elif hdr in ("ID", "MÃ", "MÃ OI", "OI", "MÃ OI-NN") or "OI-NN" in hdr:
+                elif hdr in ("ID", "MÃ", "MÃ OI", "OI", "MÃ OI-NN", "CF") or "OI-" in hdr or "CF-" in hdr:
                     if oi_col_idx is None:
                         oi_col_idx = idx
             continue
 
         oi_code = ""
         if oi_col_idx is not None and oi_col_idx < len(cells):
-            m = OI_CODE_RE.search(cells[oi_col_idx])
+            m = code_re.search(cells[oi_col_idx])
             if m:
                 oi_code = m.group(0)
         if not oi_code:
             for c in cells:
                 c_clean = re.sub(r"[`*_]", "", c).strip()
-                if re.fullmatch(r"OI-\d+", c_clean):
+                if code_re.fullmatch(c_clean):
                     oi_code = c_clean
                     break
         if not oi_code:
-            codes = OI_CODE_RE.findall(cells[0])
+            codes = code_re.findall(cells[0])
             if codes:
                 oi_code = codes[0]
         if not oi_code:
@@ -453,7 +475,7 @@ def parse_open_items_status(path: pathlib.Path) -> dict[str, str]:
             row_status = _parse_oi_status_cell(cells[status_col_idx])
         if not row_status:
             found_statuses = [st for c in cells if (st := _parse_oi_status_cell(c))]
-            for cand in ("DECIDED", "WITH CLIENT", "WITH TEAM", "OPEN"):
+            for cand in ("DECIDED", "WITH CLIENT", "WITH PARTNER", "WITH TEAM", "OPEN"):
                 if cand in found_statuses:
                     row_status = cand
                     break
@@ -477,13 +499,21 @@ def check_sync(docs_root: pathlib.Path, errors: list[str]):
 
     # Resolve primary OI source of truth: Tier 2-3 tracking/open_items.md OR Tier 1 01_spec.md
     oi_tracker = docs_root / "tracking" / "open_items.md"
+    cf_tracker = docs_root / "tracking" / "scope_conflicts.md"
     spec_path = resolve_spec_path(docs_root)
     primary_oi = oi_tracker if oi_tracker.exists() else spec_path
 
     oi_checked = 0
+    cf_checked = 0
+    cf_truth: dict[str, str] = {}
+    if cf_tracker.exists():
+        cf_truth = parse_open_items_status(cf_tracker, code_re=CF_CODE_RE)
+        cf_checked = len(cf_truth)
+
     if primary_oi and primary_oi.exists():
         truth = parse_open_items_status(primary_oi)
-        client_truth = {k for k, v in truth.items() if v in {"WITH CLIENT", "OPEN"}}
+        external_open = {"WITH CLIENT", "WITH PARTNER", "OPEN"}
+        client_truth = {k for k, v in truth.items() if v in external_open}
         decided_truth = {k for k, v in truth.items() if v == "DECIDED"}
         oi_checked = len(truth)
 
@@ -503,12 +533,12 @@ def check_sync(docs_root: pathlib.Path, errors: list[str]):
             if not proj_status:
                 continue
             for code in client_truth:
-                if code in proj_status and proj_status[code] not in {"WITH CLIENT", "OPEN"}:
+                if code in proj_status and proj_status[code] not in external_open:
                     errors.append(
                         f"OI sync mismatch: {code} is {truth[code]} in {primary_oi.name} but '{proj_status[code]}' in {proj.name}"
                     )
             for code in decided_truth:
-                if proj_status.get(code) in {"WITH CLIENT", "OPEN"}:
+                if proj_status.get(code) in external_open:
                     errors.append(
                         f"OI sync mismatch: {code} is DECIDED in {primary_oi.name} but still '{proj_status[code]}' in {proj.name}"
                     )
@@ -530,15 +560,25 @@ def check_sync(docs_root: pathlib.Path, errors: list[str]):
                         f"Gate 1 split-brain: {cm.name} still declares GIGO BRAKE ACTIVE while {spec_path.name} says GATE 1 PASSED"
                     )
 
-        # Ensure DECIDED items are not left marked Open/Pending in Hub/ExecSummary
-        for doc in [docs_root / "00_executive_summary.md", docs_root / "architecture" / "00_master_architecture.md"]:
+        # Ensure DECIDED items/conflicts are not left marked Open/Pending/Provisional in Hub, ExecSummary, or Spokes
+        decided_all = decided_truth | {k for k, v in cf_truth.items() if v == "DECIDED"}
+        arch_docs = [docs_root / "00_executive_summary.md", docs_root / "architecture" / "00_master_architecture.md"]
+        domains_dir = docs_root / "architecture" / "domains"
+        if domains_dir.exists():
+            arch_docs.extend(sorted(domains_dir.glob("*.md")))
+        for doc in arch_docs:
             if doc.exists():
                 for lineno, line in enumerate(doc.read_text(encoding="utf-8").splitlines(), 1):
                     upper = line.upper()
                     has_stale_provisional = "PROVISIONAL" in upper and "PROVISIONAL CONFIRMED" not in upper
-                    if "WITH CLIENT" in upper or "PENDING" in upper or has_stale_provisional:
-                        for code in OI_CODE_RE.findall(line):
-                            if code in decided_truth:
+                    if (
+                        "WITH CLIENT" in upper
+                        or "WITH PARTNER" in upper
+                        or "PENDING" in upper
+                        or has_stale_provisional
+                    ):
+                        for code in OI_CODE_RE.findall(line) + CF_CODE_RE.findall(line):
+                            if code in decided_all:
                                 errors.append(
                                     f"OI sync mismatch: {code} is DECIDED in {primary_oi.name} but still marked pending/provisional in {doc.name}:{lineno}"
                                 )
@@ -548,14 +588,15 @@ def check_sync(docs_root: pathlib.Path, errors: list[str]):
         all_oi_mentions = any(
             OI_CODE_RE.search(f.read_text(encoding="utf-8", errors="ignore"))
             for f in docs_root.rglob("*.md")
-            if "evidence" not in f.parts
+            if "evidence" not in f.parts and "reference" not in f.parts
         )
         if all_oi_mentions:
             errors.append(
-                "Sync check parsed 0 OI-NN rows despite OI-NN references existing in docs (check tracking/open_items.md or 01_spec.md table format)"
+                "Sync check parsed 0 OI-* rows despite OI-* references existing in docs (check tracking/open_items.md or 01_spec.md table format)"
             )
 
-    print(f"Sync check: {img_checked} image link(s), {oi_checked} OI-NN item(s) verified")
+    cf_suffix = f", {cf_checked} CF-* conflict(s)" if cf_checked > 0 else ""
+    print(f"Sync check: {img_checked} image link(s), {oi_checked} OI-NN item(s){cf_suffix} verified")
 
 
 def _strip_sql_comments(sql: str) -> str:
@@ -823,9 +864,286 @@ def check_consistency(
     )
 
 
+def _parse_dt_pair(cell: str) -> tuple[float, float] | None:
+    cleaned = re.sub(r"[`*_]", "", cell).strip()
+    cleaned = re.sub(r"\([^)]*\)", "", cleaned).strip()
+    m = DT_PAIR_RE.search(cleaned)
+    if not m:
+        return None
+    return float(m.group(1)), float(m.group(2))
+
+
+def parse_partner_map_rows(text: str) -> list[dict]:
+    """Parse 3-column Partner Blueprint Mode tracker scope map tables (BID | Current Tracker | Post-Baseline Rec.)."""
+    lines = text.splitlines()
+    sep_re = re.compile(r"^[\s|:-]+$")
+    rows: list[dict] = []
+    cols: dict[str, int | None] = {}
+    in_table = False
+
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            in_table = False
+            cols = {}
+            continue
+        if sep_re.match(stripped):
+            continue
+
+        cells = _split_md_row(stripped)
+        if not cells:
+            continue
+
+        if idx + 1 < len(lines) and sep_re.match(lines[idx + 1].strip()):
+            hdrs = [re.sub(r"[`*_]", "", c).strip().upper() for c in cells]
+            id_col = next(
+                (i for i, h in enumerate(hdrs) if h in ("ID", "TRACKER ID", "TASK ID", "TICKET ID") or h.endswith(" ID")),
+                None,
+            )
+            bid_col = next((i for i, h in enumerate(hdrs) if "BID" in h or h.startswith("WBS") or "CANONICAL" in h), None)
+            cur_col = next(
+                (
+                    i
+                    for i, h in enumerate(hdrs)
+                    if i != id_col and i != bid_col and any(k in h for k in ("CURRENT", "PLANNED", "TRACKER"))
+                ),
+                None,
+            )
+            rec_col = next(
+                (i for i, h in enumerate(hdrs) if any(k in h for k in ("POST-", "REC.", "RECOMMENDED"))),
+                None,
+            )
+            if id_col is not None and bid_col is not None and rec_col is not None:
+                cols = {
+                    "id": id_col,
+                    "title": next((i for i, h in enumerate(hdrs) if "TITLE" in h or "TIÊU ĐỀ" in h), None),
+                    "status": next((i for i, h in enumerate(hdrs) if "STATUS" in h or "TRẠNG THÁI" in h), None),
+                    "owner": next((i for i, h in enumerate(hdrs) if "OWNER" in h or "SỞ HỮU" in h), None),
+                    "bid": bid_col,
+                    "cur": cur_col,
+                    "rec": rec_col,
+                    "readiness": next((i for i, h in enumerate(hdrs) if "READINESS" in h), None),
+                    "flags": next(
+                        (i for i, h in enumerate(hdrs) if any(k in h for k in ("SPEC", "FLAG", "CONFLICT", "LINK"))),
+                        None,
+                    ),
+                }
+                in_table = True
+            else:
+                in_table = False
+                cols = {}
+            continue
+
+        if not in_table:
+            continue
+        req_max = max(c for c in (cols["id"], cols["bid"], cols["rec"]) if c is not None)
+        if req_max >= len(cells):
+            continue
+
+        id_m = PARTNER_ID_CELL_RE.match(cells[cols["id"]])
+        if not id_m:
+            continue
+
+        def _cell(key: str) -> str:
+            c_idx = cols.get(key)
+            return cells[c_idx].strip() if (c_idx is not None and c_idx < len(cells)) else ""
+
+        rows.append(
+            {
+                "id": id_m.group(1),
+                "title": _cell("title"),
+                "status": _cell("status"),
+                "owner": _cell("owner"),
+                "bid_raw": _cell("bid"),
+                "cur_raw": _cell("cur"),
+                "rec_raw": _cell("rec"),
+                "readiness": _cell("readiness"),
+                "flags": _cell("flags"),
+                "row_blob": " | ".join(cells),
+            }
+        )
+    return rows
+
+
+def check_partner_map(
+    partner_map_path: pathlib.Path,
+    args,
+    errors: list[str],
+    docs_root: pathlib.Path,
+    repo_root: pathlib.Path | None,
+    prefix: str | None,
+):
+    text = partner_map_path.read_text(encoding="utf-8")
+    rows = parse_partner_map_rows(text)
+    if not rows:
+        print(f"ERROR: No partner scope-map rows parsed in {partner_map_path}", file=sys.stderr)
+        sys.exit(1)
+
+    oi_truth: dict[str, str] = {}
+    oi_tracker = docs_root / "tracking" / "open_items.md"
+    if oi_tracker.exists():
+        oi_truth.update(parse_open_items_status(oi_tracker))
+    cf_tracker = docs_root / "tracking" / "scope_conflicts.md"
+    if cf_tracker.exists():
+        oi_truth.update(parse_open_items_status(cf_tracker, code_re=CF_CODE_RE))
+    external_open = {"WITH CLIENT", "WITH PARTNER", "OPEN"}
+
+    build_bid_d = build_rec_d = build_rec_t = 0.0
+    fixed_bid_d = fixed_rec_d = fixed_rec_t = 0.0
+    excluded_owners = {
+        o.strip().upper()
+        for o in (args.exclude_owners or "PARTNER,OUT OF SCOPE").split(",")
+        if o.strip()
+    }
+
+    # Verify all markdown links in partner_map_path (e.g. specs/*.md)
+    for lineno, line in enumerate(text.splitlines(), 1):
+        for lnk in LINK_CELL_RE.findall(line):
+            if lnk.startswith(("http://", "https://", "#", "mailto:")) or "<" in lnk:
+                continue
+            clean_lnk = lnk.split("#", 1)[0]
+            if not clean_lnk:
+                continue
+            resolved = (partner_map_path.parent / clean_lnk).resolve()
+            if not resolved.exists():
+                errors.append(f"Partner map broken link '{clean_lnk}' at {partner_map_path.name}:{lineno}")
+
+    for r in rows:
+        tid = r["id"]
+        owner_clean = re.sub(r"[`*_]", "", r["owner"]).strip().upper()
+        # Strip trailing parenthetical annotations like '*(check only)*' for primary owner match
+        owner_primary = re.sub(r"\([^)]*\)", "", owner_clean).strip()
+        status_clean = re.sub(r"[`*_]", "", r["status"]).strip().upper()
+        bid_dt = _parse_dt_pair(r["bid_raw"])
+        rec_dt = _parse_dt_pair(r["rec_raw"])
+
+        is_excluded_owner = any(ex in owner_primary for ex in excluded_owners)
+        is_closed = status_clean in {"CLOSE", "CLOSED", "CANCELLED", "RESOLVE", "RESOLVED"}
+        if is_excluded_owner or (is_closed and (rec_dt is None or rec_dt[0] == 0.0)):
+            continue
+        if bid_dt is None:
+            continue
+
+        bid_d, bid_t = bid_dt
+        is_fixed_bucket = bool(
+            re.search(r"\b(uat|regression|handover|cutover)\b", f"{r['title']} {r['flags']}", re.IGNORECASE)
+        )
+        has_row_waiver = bool(re.search(r"\[?cap-waiver\]?", r["row_blob"], re.IGNORECASE))
+
+        if is_fixed_bucket:
+            fixed_bid_d += bid_d
+            if rec_dt is None:
+                errors.append(f"{tid}: Fixed UAT/Handover row missing Post-Baseline Rec. d/t (must retain 100% of {bid_d:g}/{bid_t:g})")
+            else:
+                rec_d, rec_t = rec_dt
+                fixed_rec_d += rec_d
+                fixed_rec_t += rec_t
+                if abs(rec_d - bid_d) > 1e-6 or abs(rec_t - bid_t) > 1e-6:
+                    errors.append(
+                        f"{tid}: Fixed UAT/Handover bucket ({rec_d:g}/{rec_t:g}) must stay at 100% of Canonical BID ({bid_d:g}/{bid_t:g})"
+                    )
+        else:
+            build_bid_d += bid_d
+            if rec_dt is None:
+                continue
+            rec_d, rec_t = rec_dt
+            build_rec_d += rec_d
+            build_rec_t += rec_t
+            if bid_d > 0 and not has_row_waiver:
+                row_pct = (rec_d / bid_d) * 100.0
+                if row_pct > args.max_cap_pct + 1e-6:
+                    errors.append(
+                        f"{tid}: Post-Baseline Rec. dev {rec_d:g}h / {bid_d:g}h = {row_pct:.1f}% exceeds build cap {args.max_cap_pct:g}% (add [cap-waiver] if approved)"
+                    )
+
+        # Row-level readiness vs open OI/CF check when Readiness column is present
+        rd_upper = re.sub(r"[`*_]", "", r["readiness"]).strip().upper()
+        if rd_upper == "READY" and oi_truth:
+            for code in OI_CODE_RE.findall(r["row_blob"]) + CF_CODE_RE.findall(r["row_blob"]):
+                if oi_truth.get(code) in external_open:
+                    errors.append(f"{tid}: marked READY in {partner_map_path.name} while referencing open {code} ({oi_truth[code]})")
+
+    if build_bid_d > 0:
+        agg_pct = (build_rec_d / build_bid_d) * 100.0
+        print(
+            f"Partner map parsed: {len(rows)} row(s) | Build Dev={build_rec_d:g}h/{build_bid_d:g}h ({agg_pct:.1f}%, cap <= {args.max_cap_pct:g}%) "
+            f"| Fixed 100% Dev={fixed_rec_d:g}h/{fixed_bid_d:g}h | Total QA={build_rec_t + fixed_rec_t:g}h"
+        )
+        if agg_pct > args.max_cap_pct + 1e-6:
+            errors.append(f"Partner map aggregate build allocation {agg_pct:.1f}% exceeds cap {args.max_cap_pct:g}%")
+    else:
+        print(f"Partner map parsed: {len(rows)} row(s)")
+
+    # Validate per-ticket specs under specs/ when directory exists
+    specs_dir = partner_map_path.parent / "specs"
+    spec_files = sorted(specs_dir.glob("*.md")) if specs_dir.is_dir() else []
+    known_ids = {r["id"] for r in rows}
+    for sf in spec_files:
+        s_txt = sf.read_text(encoding="utf-8")
+        # Check ID mapping
+        tid_m = re.search(r"\*\*(?:[A-Za-z0-9_-]+\s+)?ID:\*\*\s*`?([A-Za-z0-9_-]+)`?", s_txt, re.IGNORECASE)
+        spec_tid = tid_m.group(1) if tid_m else sf.stem.split("-", 1)[0]
+        if known_ids and spec_tid not in known_ids:
+            errors.append(f"Partner spec {sf.name}: ID '{spec_tid}' not found in {partner_map_path.name}")
+        if "## File Scope" not in s_txt and "## Scope" not in s_txt:
+            errors.append(f"Partner spec {sf.name}: missing '## File Scope' / '## Scope' section")
+        if (
+            "## Out of scope" not in s_txt
+            and "## Out of Scope" not in s_txt
+            and "## Do NOT Build" not in s_txt
+        ):
+            errors.append(f"Partner spec {sf.name}: missing '## Out of scope' / '## Do NOT Build' section")
+        if "## Acceptance Criteria" not in s_txt and "## Acceptance criteria" not in s_txt:
+            errors.append(f"Partner spec {sf.name}: missing '## Acceptance Criteria' section")
+        if "## Verification" not in s_txt:
+            errors.append(f"Partner spec {sf.name}: missing '## Verification' section")
+
+        rm = READINESS_RE.search(s_txt)
+        if rm and oi_truth:
+            r_state = rm.group(1).upper()
+            r_paren = rm.group(2) or ""
+            header_slice = s_txt.split("\n## ", 1)[0]
+            if r_state == "READY":
+                for code in OI_CODE_RE.findall(header_slice) + CF_CODE_RE.findall(header_slice):
+                    if oi_truth.get(code) in external_open:
+                        errors.append(f"Partner spec {sf.name}: Readiness READY references open {code} ({oi_truth[code]})")
+            elif r_state in ("DRAFT", "BLOCKED", "BLOCKED_BY_CLIENT", "BLOCKED_BY_PARTNER") and r_paren:
+                for code in OI_CODE_RE.findall(r_paren) + CF_CODE_RE.findall(r_paren):
+                    st = oi_truth.get(code)
+                    if st is None:
+                        errors.append(f"Partner spec {sf.name}: Readiness {r_state} references unknown {code}")
+                    elif st == "DECIDED":
+                        errors.append(f"Partner spec {sf.name}: Readiness {r_state} references {code} which is already DECIDED")
+
+    if args.check_packaging or args.check_all:
+        # Enforce 4 mandatory Partner Blueprint Mode lock files
+        arb_report = docs_root / "architecture" / "arb_review_report.md"
+        shared_reg = docs_root / "architecture" / "contracts" / "shared_registry.md"
+        qual_req = docs_root / "architecture" / "quality_requirements.md"
+        vendor_deltas = list(docs_root.glob("*VENDOR-DELTA.md"))
+        if not arb_report.is_file():
+            errors.append(f"Partner Mode lock missing: {docs_root.name}/architecture/arb_review_report.md")
+        if not vendor_deltas:
+            errors.append(f"Partner Mode lock missing: {docs_root.name}/VENDOR-DELTA.md (or *VENDOR-DELTA.md)")
+        if not shared_reg.is_file():
+            errors.append(f"Partner Mode lock missing: {docs_root.name}/architecture/contracts/shared_registry.md")
+        if not qual_req.is_file():
+            errors.append(f"Partner Mode lock missing: {docs_root.name}/architecture/quality_requirements.md")
+        if not spec_files:
+            errors.append(f"Partner Mode lock missing: zero per-ticket specs found under {docs_root.name}/tasks/specs/")
+
+    if (args.check_consistency or args.check_all) and spec_files:
+        bp_files = resolve_blueprint_files(docs_root)
+        ns_checked = check_js_namespace_contracts(bp_files, spec_files, errors)
+        files_checked = check_file_references(bp_files, spec_files, repo_root, prefix, errors)
+        print(f"Partner consistency check: {len(spec_files)} spec(s), {ns_checked} JS namespace(s), {files_checked} file ref(s) verified")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Verify Stage 4 Dev backlog math, hygiene, doc sync, and consistency.")
-    parser.add_argument("--backlog", required=False, help="Path to docs/tasks/backlog.md (required unless running --check-hygiene / --check-sync only)")
+    parser.add_argument("--backlog", required=False, help="Path to docs/tasks/backlog.md (required unless using --partner-map or running --check-hygiene / --check-sync only)")
+    parser.add_argument("--partner-map", required=False, help="Path to Partner Blueprint Mode 3-column tracker_scope_map.md")
+    parser.add_argument("--exclude-owners", default="PARTNER,OUT OF SCOPE", help="Comma-separated non-delivery Ownership labels excluded from delivery cap in --partner-map")
     parser.add_argument("--profile", choices=["A", "B", "C"], help="System profile (sets default task hour bounds: A=4..16, B=3..10, C=3..16)")
     parser.add_argument("--dev-budget", type=float, help="Total contractual Dev hours (overrides project.json budget.devHours)")
     parser.add_argument("--max-cap-pct", type=float, default=None, help="Max %% of Dev budget allocated to build tasks (overrides project.json budget.devCapPct; fallback default 80)")
@@ -862,26 +1180,42 @@ def main():
         args.max_task_h = default_max
 
     backlog_path: pathlib.Path | None = None
+    partner_map_path: pathlib.Path | None = None
     if args.backlog:
         backlog_path = pathlib.Path(args.backlog).resolve()
         if not backlog_path.exists():
             print(f"ERROR: backlog not found: {backlog_path}", file=sys.stderr)
             sys.exit(1)
-    else:
+    if args.partner_map:
+        partner_map_path = pathlib.Path(args.partner_map).resolve()
+        if not partner_map_path.exists():
+            print(f"ERROR: partner scope map not found: {partner_map_path}", file=sys.stderr)
+            sys.exit(1)
+    if not backlog_path and not partner_map_path:
         if args.check_all or args.check_consistency or not (args.check_hygiene or args.check_sync):
-            print("ERROR: --backlog is required unless running --check-hygiene / --check-sync only.", file=sys.stderr)
+            print("ERROR: --backlog or --partner-map is required unless running --check-hygiene / --check-sync only.", file=sys.stderr)
             sys.exit(1)
 
+    anchor_task_file = backlog_path or partner_map_path
     docs_root = (
         pathlib.Path(args.docs_root).resolve()
         if args.docs_root
-        else (backlog_path.parent.parent if backlog_path else pathlib.Path("docs").resolve())
+        else (anchor_task_file.parent.parent if anchor_task_file else pathlib.Path("docs").resolve())
     )
     repo_root = pathlib.Path(args.repo_root).resolve() if args.repo_root else None
     errors: list[str] = []
     project_cfg: dict = {}
-    for pj_parent in ([repo_root] if repo_root else []) + [docs_root.parent]:
-        pj = pj_parent / "project.json"
+    pj_candidates: list[pathlib.Path] = [docs_root]
+    if repo_root:
+        pj_candidates.append(repo_root)
+    pj_candidates.append(docs_root.parent)
+    seen_pj: set[pathlib.Path] = set()
+    for pj_parent in pj_candidates:
+        resolved_parent = pj_parent.resolve()
+        if resolved_parent in seen_pj:
+            continue
+        seen_pj.add(resolved_parent)
+        pj = resolved_parent / "project.json"
         if pj.exists():
             try:
                 loaded = json.loads(pj.read_text(encoding="utf-8"))
@@ -895,6 +1229,13 @@ def main():
     prefix = args.prefix or ((project_cfg.get("prefix") or project_cfg.get("codePrefix") or "").lower() or None)
 
     cfg_budget = project_cfg.get("budget") if isinstance(project_cfg.get("budget"), dict) else {}
+    non_canonical_budget_keys = sorted(
+        k for k in ("canonicalBid", "totalHours", "estimation", "wbsHours") if k in project_cfg
+    )
+    if project_cfg and not cfg_budget and non_canonical_budget_keys:
+        errors.append(
+            f"project.json schema drift: missing canonical 'budget' block ({{'devHours', 'devCapPct'}}); found non-standard {non_canonical_budget_keys}"
+        )
     cfg_dev_hours = cfg_budget.get("devHours")
     cfg_cap_pct = cfg_budget.get("devCapPct")
     cfg_waiver = str(cfg_budget.get("capWaiverReason") or "").strip() or None
@@ -916,6 +1257,8 @@ def main():
 
     if backlog_path:
         check_backlog_tasks(backlog_path, args, errors, docs_root=docs_root)
+    if partner_map_path:
+        check_partner_map(partner_map_path, args, errors, docs_root=docs_root, repo_root=repo_root, prefix=prefix)
     if args.check_all or args.check_hygiene:
         check_hygiene(docs_root, args.forbidden, errors)
     if args.check_all or args.check_sync:
@@ -929,7 +1272,12 @@ def main():
             print(f"  - {e}")
         sys.exit(1)
 
-    print("✓ BACKLOG VERIFICATION PASSED" if backlog_path else "✓ DOCS HYGIENE / SYNC CHECK PASSED")
+    if partner_map_path and not backlog_path:
+        print("✓ PARTNER SCOPE MAP VERIFICATION PASSED")
+    elif backlog_path:
+        print("✓ BACKLOG VERIFICATION PASSED")
+    else:
+        print("✓ DOCS HYGIENE / SYNC CHECK PASSED")
 
 
 if __name__ == "__main__":

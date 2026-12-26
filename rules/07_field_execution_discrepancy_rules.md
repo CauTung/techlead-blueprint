@@ -89,6 +89,8 @@ Tài liệu này định nghĩa các quy tắc thực thi thực tế khi **Tech
 3. **Phản Hồi Về Skill (`Skill Retro Feedback Protocol`)**:
    * Nếu sự cố hoặc phát hiện thực địa không chỉ thuộc dự án hiện tại mà là **lỗ hổng hệ thống của chính quy trình, script hoặc giới hạn nền tảng** (ví dụ: script CI guard hổng trên checkout sạch, thuộc tính nền tảng dễ hiểu nhầm, hoặc lỗi kiểm chứng ở [verify_backlog.py](../scripts/verify_backlog.py)):
    * Ghi 1 dòng ngắn `[SKILL RETRO]` trong mục `Blueprint Discrepancy` của ticket và đưa về cải tiến `techlead-blueprint` ([SKILL.md](../SKILL.md), `adapters/`, `scripts/`) + [CHANGELOG.md](../CHANGELOG.md) sau khi xong task.
+4. **Cổng Đồng Bộ Giữa Sprint & Trước Cutover (`Mid-Sprint & Pre-Cutover Living-Blueprint Reconcile`)**:
+   * Bất cứ khi nào đóng một `OI-*` / `CF-*`, thay thế thư viện/ứng dụng bên thứ ba giữa sprint, đổi tên file thực thi, hoặc cập nhật kiến trúc rollout (`ADR Supersede`), bắt buộc chạy lại `python3 <SKILL>/scripts/verify_backlog.py --backlog docs/tasks/backlog.md --repo-root . --check-all` *(hoặc `--partner-map docs/tasks/tracker_scope_map.md --repo-root . --check-all`)* để quét sạch mọi dòng `Provisional` cũ trong Hub/Spokes, trạng thái `DRAFT (OI-xx)` hết hạn và đường dẫn file bị trôi trước khi vào UAT/Cutover.
 
 > *Xem thêm phương pháp luận gắn nhãn `[VERIFIED]` / `[SPIKE_REQUIRED]` và quy tắc `Readiness` thật tại [references/reasoning_slicing_rollout.md](../references/reasoning_slicing_rollout.md).*
 
@@ -99,8 +101,9 @@ Tài liệu này định nghĩa các quy tắc thực thi thực tế khi **Tech
 Khi ghi nhận các vấn đề kỹ thuật chưa chốt hoặc các hạng mục đang mở (Open Items / Punch List), Tech Lead / AI **bắt buộc phải gắn nhãn quyền sở hữu và dẫn chứng nguồn gốc minh bạch**:
 
 1. **Hệ thống Nhãn Phân định Sở hữu (Ownership Tagging)**:
-   * **`WITH CLIENT`**: Hạng mục cần khách hàng hoặc đối tác bên ngoài ra quyết định, xác nhận phạm vi, hoặc ký duyệt ngân sách/hợp đồng.
+   * **`WITH CLIENT`**: Hạng mục cần khách hàng ra quyết định, xác nhận phạm vi, cung cấp dữ liệu kinh doanh hoặc ký duyệt ngân sách/hợp đồng.
      - *Bắt buộc khai báo*: Đích danh người chịu trách nhiệm (Client Stakeholder), Ngày cần phản hồi (Deadline), và Rủi ro nếu trễ hạn (Impact).
+   * **`WITH PARTNER`**: *(Dự án đa bên)* Hạng mục chờ đối tác triển khai/tích hợp bên ngoài bàn giao dữ liệu, mở quyền hệ thống, chốt ranh giới module hoặc cấp mã đồng bộ commit.
    * **`WITH TEAM` (hoặc `WITH TECHLEAD`)**: Hạng mục thuộc trách nhiệm nội bộ của đội ngũ kỹ thuật.
      - *Bắt buộc khai báo*: Kỹ sư phụ trách, Yêu cầu kỹ thuật cần làm rõ (Spike / Prototype / Schema check).
 

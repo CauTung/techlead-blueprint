@@ -22,7 +22,7 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 
 ---
 
-## 2. Hệ Thống 39 Biểu Mẫu + 3 Hub Profile Modules (`templates/` — 42 Files)
+## 2. Hệ Thống 42 Biểu Mẫu + 3 Hub Profile Modules (`templates/` — 45 Files)
 
 ### Nhóm 01 — Tài liệu Cốt lõi (`templates/01_core/`)
 - [template_spec.md](../templates/01_core/template_spec.md): Đặc tả yêu cầu `01_spec.md` (Scope, OOTB vs Custom, Day-0 Greenfield, Actors, Screen Inventory có `Retired`, F-xx, BR-xx, EARS AC-xx).
@@ -62,8 +62,9 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 - [template_arb_critique.md](../templates/04_review/template_arb_critique.md): **Bước CHECKLIST** — Biên bản Dual ARB (`Lead BA` & `Principal SA`, 7 trục + 3 kịch bản đập phá).
 - [template_consistency_audit.md](../templates/04_review/template_consistency_audit.md): **Bước ANALYZE** cuối Chặng 4 ([verify_backlog.py](../scripts/verify_backlog.py) + soát chéo ngữ nghĩa 4 chiều Spec ↔ Hub ↔ Spokes ↔ Tasks).
 - [template_partner_blueprint_audit.md](../templates/04_review/template_partner_blueprint_audit.md): **Partner Blueprint Mode** — checklist đối soát 5 chiều (Blueprint ↔ SOW/Scope Delta, WBS/BID, Repo `main`, Open Items & Calendar, Tracker Parity).
+- [template_scope_conflicts.md](../templates/04_review/template_scope_conflicts.md): **Partner / Multi-Party Mode** — sổ xung đột đa nguồn `tracking/scope_conflicts.md` (`CF-NN` giữa SOW/Charter, Canonical BID, Partner Docs, PM Tracker và Codebase).
 - [template_change_request_delta.md](../templates/04_review/template_change_request_delta.md): Báo cáo biến động phạm vi (`CR-xx`, Before/After Diff, Blast Radius).
-- [template_open_items.md](../templates/04_review/template_open_items.md): Sổ `tracking/open_items.md` (`OI-NN`, `WITH CLIENT`/`WITH TEAM`/`DECIDED` — nghiệp vụ, phạm vi, dữ liệu).
+- [template_open_items.md](../templates/04_review/template_open_items.md): Sổ `tracking/open_items.md` (`OI-NN` / `OI-Cxx` / `OI-Pxx`, `WITH CLIENT`/`WITH PARTNER`/`WITH TEAM`/`DECIDED` — nghiệp vụ, phạm vi, dữ liệu).
 - [template_design_flags.md](../templates/04_review/template_design_flags.md): `[Tier 2–3]` Sổ `tracking/design_flags.md` (`DF-NN` — tách riêng các điểm lệch UI/Figma khi dựng thật khỏi `OI-NN`, đánh số bất biến + `RESOLVED YYYY-MM-DD`).
 - [template_risk_register.md](../templates/04_review/template_risk_register.md): `[Tier 2–3]` Sổ rủi ro `tracking/risk_register.md` (`R-NN`).
 - [template_access_checklist.md](../templates/04_review/template_access_checklist.md): `[Tier 2–3]` Theo dõi quyền truy cập `tracking/access_checklist.md` (status-only, cấm secret).
@@ -74,6 +75,8 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 - [template_task.md](../templates/05_execution/template_task.md): `docs/tasks/<TASK_ID>-<slug>.md` — biến thể `FULL` `> 3h` (`Complexity`, `Out of scope`, Micro-DDL, EARS, `V-01`/`V-02`, `Internal notes`; log thực thi optional khi dùng `process-task`).
 - [template_task_lite.md](../templates/05_execution/template_task_lite.md): `docs/tasks/<TASK_ID>-<slug>.md` — biến thể `LITE` `1h–3h` cho config/app/static/onboarding (bỏ boilerplate SQLi/Micro-DDL).
 - [template_qa_subtask.md](../templates/05_execution/template_qa_subtask.md): `docs/tasks/<QA_TASK_ID>-<slug>.md` — QA sub-ticket 1-1 cho Dev task có `QA > 0h` (ma trận browser/device `100%` / `~30%`).
+- [template_tracker_scope_map.md](../templates/05_execution/template_tracker_scope_map.md): `[Partner Blueprint Mode]` `docs/tasks/tracker_scope_map.md` — bảng đối soát 3 cột (`Canonical BID` | `Current Tracker` | `Post-Baseline Rec.`), phân quyền `Ownership`, trần Build Cap vs `100%` UAT/Handover & ánh xạ 1-1 QA sub-ticket.
+- [template_partner_ticket_spec.md](../templates/05_execution/template_partner_ticket_spec.md): `[Partner Blueprint Mode]` `docs/tasks/specs/<TICKET_ID>-<slug>.md` — spec thi công tinh gọn theo từng ticket (`Baseline Already Built`, `File Scope`, `Out of scope`, EARS AC, `V-01`/`V-02`).
 - [template_admin_sop.md](../templates/05_execution/template_admin_sop.md): `[Non-Tech Client]` Hướng dẫn quản trị 1 trang theo `<PROJECT_LOCALE>` kèm ảnh.
 
 ---
@@ -102,7 +105,8 @@ Tài liệu tham chiếu đầy đủ cho [SKILL.md](../SKILL.md). Chỉ đọc 
 ### CLI Scripts (`scripts/`)
 - [figma_extract.py](../scripts/figma_extract.py): `scan` / `inspect-screen` / `export-png --auto-prototype` (ưu tiên `PROTOTYPE` > `DESIGN` > `WIREFRAME`).
 - [audit_live_site.py](../scripts/audit_live_site.py): Hybrid Python + Playwright audit `/robots.txt`, `/sitemap.xml`, `/llms.txt`, GSC/GTM/JSON-LD, currency, Google Fonts `.woff2`.
-- [verify_backlog.py](../scripts/verify_backlog.py): Kiểm tra toán học `backlog.md` (header-aware parser) vs task files, `--profile A|B|C`, trần Dev Cap cấu hình theo dự án (`project.json` / `--max-cap-pct` / `--cap-waiver-reason`, mặc định `80%`), `FE > 0h` cho task UI, `Readiness`, đồng bộ `OI-NN` 2 chiều, truy vết `F-xx`/`BR-xx`/`SCR-xx`, Hub DDL (`CREATE TABLE` + `ALTER TABLE ... ADD COLUMN`) vs Micro-DDL, và JS Namespace contracts (`--check-all`).
+- [verify_backlog.py](../scripts/verify_backlog.py): Kiểm tra toán học `backlog.md` **hoặc** Partner Mode `--partner-map tracker_scope_map.md` (3 cột `BID | Tracker | Post-Baseline Rec.`, trần Build Cap vs `100%` UAT/Handover, 4 lock files & `docs/tasks/specs/*.md`), `--profile A|B|C`, trần Dev Cap cấu hình tại `project.json` (cảnh báo lệch schema), `FE > 0h` cho task UI (trừ dòng `[non-ui]`), `Readiness`, đồng bộ `OI-*`/`CF-*` (`WITH CLIENT`/`WITH PARTNER`/`DECIDED`) xuyên suốt Hub + Spokes + Tasks, truy vết `F-xx`/`BR-xx`/`SCR-xx`, Hub DDL vs Micro-DDL, và JS Namespace/File drift (`--check-all`).
+- [bootstrap_local_blueprint.py](../scripts/bootstrap_local_blueprint.py): Khởi tạo **In-Repo Local Blueprint Workspace** phi nền tảng trực tiếp ngay trong root project (`<repo>/tasks/_blueprint/`) và khóa cục bộ qua `.git/info/exclude` (không tách 2 project, không symlink, không đụng `.gitignore`; tự kiểm chứng `git status --porcelain` rỗng): sinh `project.json` chuẩn, 4 file lock kỹ thuật, `open_items.md`, `scope_conflicts.md`, `tracker_scope_map.md`, `PM_TASK_GUIDE.md` và `DEV_QA_GUIDE.md`.
 - [build_blueprint_pdf.mjs](../scripts/build_blueprint_pdf.mjs): Xuất Client Sign-Off Blueprint PDF chuẩn A4 qua Headless Chrome (`Skia/PDF`).
 - [audit_shopify_theme.py](../scripts/audit_shopify_theme.py): `[Adapter: Shopify]` Audit App Embeds, Metafields/Metaobjects, Markets, SEO.
 - [audit_shopify_catalog.py](../scripts/audit_shopify_catalog.py): `[Adapter: Shopify]` Thống kê Option/SKU distribution (CSV hoặc `/products.json`) để quyết định Stitching.

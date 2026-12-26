@@ -16,7 +16,7 @@ Mọi task bắt buộc tuân thủ quy chuẩn tác chiến thực địa theo 
 **Start dependencies:** <COMMA_SEPARATED_OPEN_TASK_IDS_OR_NONE>
 **Acceptance dependencies:** <COMMA_SEPARATED_OPEN_TASK_IDS_OR_NONE>
 **Group:** <GROUP_LETTER> · <GROUP_NAME>
-**Effort:** BE `<X>h`, FE `<Y>h`, QA `<Z>h` *(QA tách riêng ngoài Dev Cap; Bottom-Up = Core + Edge/4 UI States + Self-Verify; bắt buộc FE > 0h nếu Scope chạm .tsx/.jsx/.vue/.svelte/.html/.css/.liquid hoặc UI .js)*
+**Effort:** BE `<X>h`, FE `<Y>h`, QA `<Z>h` *(QA tách riêng ngoài Dev Cap; Bottom-Up = Core + Edge/4 UI States + Self-Verify; bắt buộc FE > 0h nếu Scope chạm .tsx/.jsx/.vue/.svelte/.html/.css/.liquid hoặc UI .js — trừ dòng gắn nhãn `[non-ui]` cho file thuần metadata/analytics/head-tag)*
 **Baseline already built:** <NONE | SHORT_HASH / PR_REF — liệt kê phần đã merge cần khấu trừ khỏi ET>
 **Slice-Waiver:** <OPTIONAL — bắt buộc nếu `FULL` gộp > 2 màn hình `3-Medium+` hoặc > 4 màn hình `1-Trivial/2-Low`>
 **Assignee / Window:** <DEV_OWNER_OR_TBD> · `YYYY-MM-DD` → `YYYY-MM-DD`
@@ -48,7 +48,7 @@ Mọi task bắt buộc tuân thủ quy chuẩn tác chiến thực địa theo 
 
 | Action | Repository-relative path | Purpose |
 | --- | --- | --- |
-| Create | `<path_to_new_file>` | Tạo mới component / service / migration |
+| Create | `<path_to_new_file>` | Tạo mới component / service / migration *(thêm `[non-ui]` nếu là file head-meta/analytics/ops của task BE `FE = 0h`)* |
 | Modify | `<path_to_existing_file>` | Chỉnh sửa logic / cập nhật route / contract |
 | Reuse  | `<path_to_shared_module>` | Tái sử dụng schema / utility hàm dùng chung |
 | Remove | `<path_to_deprecated_file>` | Xóa bỏ code cũ / route template không dùng |
@@ -154,7 +154,7 @@ Mọi task bắt buộc tuân thủ quy chuẩn tác chiến thực địa theo 
 **Procedure:** 
 - Khởi chạy server dev (`<DEV_SERVER_COMMAND>` theo tech stack của dự án). 
 - Truy cập route `<ROUTE>` hoặc Preview URL.
-- **Kiểm tra Viewport**: Mobile ($375\text{px} - 390\text{px}$) và Desktop ($1440\text{px}$).
+- **Kiểm tra Viewport**: Mobile ($375\text{px} - 390\text{px}$), Tablet ($768\text{px}$ — bắt buộc khi có Drawer/Modal, Sticky Header, Multi-Column Grid hoặc Filter Bar đổi bố cục trung gian), và Desktop ($1440\text{px}$).
 - **Kiểm tra Vùng chạm cảm ứng, Font Mobile & Accessibility (`QR-AX-01`)**: Đảm bảo nút bấm, icon CTA, option $\ge 44\text{px} \times 44\text{px}$; ô nhập liệu trên Mobile có `font-size >= 16px` để tránh iOS auto-zoom; kiểm tra điều hướng bàn phím (`Tab`/`Escape`), Focus Trap trong Modal/Drawer và độ tương phản WCAG 2.1 AA.
 - **Clean Session Gate (Khi kiểm tra Live vs Preview/Staging)**: Nếu đối chiếu môi trường Live với Preview/Staging, bắt buộc xóa preview cookie / dùng context sạch và assert thông số runtime môi trường thật trước khi chụp ảnh.
 - **Kiểm tra 4 UI States & Async Lock**: Loading skeleton khi fetch/chuyển trạng thái, Empty state, Error retry, và Success; các nút mutation/submit có khóa in-flight chống bấm đúp.

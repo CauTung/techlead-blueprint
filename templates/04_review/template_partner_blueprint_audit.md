@@ -52,13 +52,14 @@ Dùng khi đối tác đã bàn giao sẵn Blueprint (Confluence / Notion / PDF 
 
 ## 5. Bộ Lock Files Implementation-Ready Bắt Buộc
 
-Dù bỏ qua viết lại `docs/blueprint/` cho khách, Partner Blueprint Mode **không dừng ở báo cáo đối soát khung** — bắt buộc có đủ:
-- [ ] `docs/architecture/arb_review_report.md` — biên bản Dual ARB chạy bằng 2 subagent cold-start độc lập (live repo + raw source).
-- [ ] `docs/VENDOR-DELTA.md` (hoặc `HORIZON-VENDOR-DELTA.md`) — danh sách file vendor bị đóng băng bởi `*baseline*.json` và ranh giới file được sửa/tạo mới.
-- [ ] `docs/architecture/contracts/shared_registry.md` — helper/contract dùng chung, hành vi UI cốt lõi, locale namespace và bảng **Internal ↔ Partner Tracker ID Mapping** (khi Git Hook dùng tracker đối tác).
-- [ ] `docs/architecture/quality_requirements.md` — ngưỡng `QR-*`, test fixtures đặc thù và danh sách edge cases cho QA.
-- [ ] `docs/tasks/specs/<ID>.md` — spec chi tiết từng ticket (File Scope Create/Modify + EARS AC + `V-01`/`V-02`).
-- [ ] *(Nếu repo đối tác cấm commit docs nội bộ)* **Isolated Companion Docs Workspace**: đặt tại `../<project>-docs/`, kèm `scripts/link-workspace.sh` trỏ symlink qua `.git/info/exclude` (**không sửa `.gitignore` repo đối tác**).
+Dù bỏ qua viết lại `docs/blueprint/` cho khách, Partner Blueprint Mode **không dừng ở báo cáo đối soát khung** — bắt buộc có đủ trong `<BP_ROOT>` (`tasks/_blueprint/` hoặc `docs/`, kiểm tra tự động bằng `python3 <SKILL>/scripts/verify_backlog.py --partner-map <BP_ROOT>/tasks/tracker_scope_map.md --check-all`):
+- [ ] `<BP_ROOT>/architecture/arb_review_report.md` — biên bản Dual ARB chạy bằng 2 subagent cold-start độc lập (live repo + raw source).
+- [ ] `<BP_ROOT>/VENDOR-DELTA.md` (hoặc `*VENDOR-DELTA.md`) — danh sách file vendor/upstream bị đóng băng bởi `*baseline*.json` và ranh giới file được sửa/tạo mới.
+- [ ] `<BP_ROOT>/architecture/contracts/shared_registry.md` — helper/contract dùng chung, hành vi UI cốt lõi, locale namespace và bảng **Internal ↔ Partner Tracker ID Mapping** (khi Git Hook dùng định dạng ID riêng của đối tác).
+- [ ] `<BP_ROOT>/architecture/quality_requirements.md` — ngưỡng `QR-*`, test fixtures đặc thù và danh sách edge cases cho QA.
+- [ ] `<BP_ROOT>/tracking/scope_conflicts.md` ([template_scope_conflicts.md](./template_scope_conflicts.md)) & `<BP_ROOT>/tracking/open_items.md` ([template_open_items.md](./template_open_items.md)) — tách rõ xung đột đa nguồn (`CF-NN`) khỏi đầu vào chờ khách/đối tác (`OI-Cxx` / `OI-Pxx`).
+- [ ] `<BP_ROOT>/tasks/tracker_scope_map.md` ([template_tracker_scope_map.md](../05_execution/template_tracker_scope_map.md)) & `<BP_ROOT>/tasks/specs/<ID>.md` ([template_partner_ticket_spec.md](../05_execution/template_partner_ticket_spec.md)) — bảng đối soát 3 cột + spec chi tiết từng ticket (File Scope Create/Modify + `Out of scope` + EARS AC + `V-01`/`V-02`).
+- [ ] *(Khi không đẩy docs nội bộ lên Git từ xa)* **In-Repo Local Blueprint Workspace**: khởi tạo trực tiếp ngay trong root project tại `tasks/_blueprint/` qua [bootstrap_local_blueprint.py](../../scripts/bootstrap_local_blueprint.py) và khóa cục bộ bằng `.git/info/exclude` (**không tách thành 2 project rời rạc, không dùng symlink ngoài repo, không sửa `.gitignore`**).
 
 ---
 

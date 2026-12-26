@@ -106,3 +106,9 @@ Trong các nền tảng E-commerce / CMS mở (Shopify, BigCommerce, Salesforce 
 * **Quy chuẩn**:
   - Mọi ứng dụng tùy biến (Custom App) hoặc ứng dụng bên thứ ba cài thêm phải được thiết kế dưới dạng **Mô-đun có thể tắt mở (Switchable Component)**.
   - Khi app bên thứ ba bị lỗi hoặc có bug đếm sản phẩm gây timeout, quản trị viên có thể tắt cờ Feature Flag hoặc vô hiệu hóa Extension / Plugin trong Admin Console trong $< 1$ phút để Storefront tự động fallback về giao diện Native OOTB mà không cần deploy lại code.
+
+### 4.5. Chủ Nguồn Duy Nhất Cho Sự Kiện Đo Lường (`Single Analytics & Telemetry Event Authority`)
+* **Rủi ro**: Bật chồng chéo kênh đo lường tích hợp sẵn của nền tảng, trình quản lý thẻ (Tag Manager) và script gắn tay của ứng dụng bên thứ ba khiến một hành vi (`view_item`, `add_to_cart`, `purchase`, `form_submit`) bị đếm nhân đôi hoặc gửi trước khi người dùng đồng ý quyền riêng tư.
+* **Quy chuẩn**:
+  - Lập bảng **Event Authority Matrix**: mỗi sự kiện đo lường chỉ có **1 chủ nguồn phát sự kiện duy nhất** (`0` double-counted events khi nghiệm thu bằng công cụ debug mạng/tag).
+  - Tắt toàn bộ pixel/tracker cũ bị trùng trước khi mở UAT và nối trực tiếp với cổng đồng thuận quyền riêng tư (`Rule 06 §3.4`).

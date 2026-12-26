@@ -11,15 +11,16 @@
 *Cập nhật lần cuối: `YYYY-MM-DD`*
 
 **Quy ước Trạng thái (Ownership Status)**:
-* `WITH CLIENT`: Đang chờ khách hàng / đối tác bên ngoài quyết định, ký duyệt hoặc cung cấp input.
-* `WITH TEAM`: Đội ngũ kỹ thuật (Tech Lead / BA / Dev) giữ hành động tiếp theo (spike, đề xuất phương án, sửa bug).
+* `WITH CLIENT`: Đang chờ khách hàng quyết định, ký duyệt hoặc cung cấp tài sản/dữ liệu kinh doanh.
+* `WITH PARTNER`: *(Dự án đa bên)* Đang chờ đối tác triển khai / tích hợp bên ngoài cung cấp đầu vào kỹ thuật, xác nhận ranh giới sở hữu hoặc mã đồng bộ.
+* `WITH TEAM`: Đội ngũ kỹ thuật nội bộ (Tech Lead / BA / Dev) giữ hành động tiếp theo (spike, đề xuất phương án, sửa bug).
 * `DECIDED`: Đã chốt. Ghi rõ ngày, nội dung quyết định và kênh xác nhận (`Written` hoặc `Verbal — written confirmation pending`), sau đó chuyển dòng xuống mục [Decided](#4-decided--đã-chốt-lịch-sử-quyết-định-mở).
 
 **Quy tắc Sắt (Iron Rules)**:
-1. **ID `OI-NN` bất biến**: Không bao giờ đánh số lại hoặc tái sử dụng mã đã dùng.
+1. **ID `OI-NN` bất biến** *(dự án đa bên có thể phân nhóm `OI-C01` cho Client, `OI-P01` cho Partner)*: Không bao giờ đánh số lại hoặc tái sử dụng mã đã dùng. Nếu là mâu thuẫn trực tiếp giữa các tài liệu đã ban hành (SOW ↔ BID ↔ Tracker ↔ Codebase), tách riêng sang [template_scope_conflicts.md](./template_scope_conflicts.md) (`CF-NN`).
 2. **One Home Per Fact**: Các tài liệu khác (`01_spec.md`, `00_master_architecture.md`, `domains/*.md`, `screens`) **cấm viết lại câu hỏi dài dòng**. Chỉ ghi hành vi tạm thời và trích dẫn ID:
    `Provisional: <hành vi tạm thời đang áp dụng> (OI-NN).`
-3. **Đồng bộ khi đóng**: Khi một `OI-NN` chuyển sang `DECIDED`, cập nhật các tài liệu đang tham chiếu nó (thay câu `Provisional ... (OI-NN)` bằng quy tắc đã chốt) trong cùng một lần sửa.
+3. **Đồng bộ toàn tuyến khi đóng**: Khi một `OI-NN` chuyển sang `DECIDED`, bắt buộc cập nhật đồng thời Hub, Spokes (`domains/*.md`) và trạng thái `Readiness` (`DRAFT (OI-NN)` → `READY`) trong file task liên quan ở cùng một lần sửa (kiểm tra bằng `verify_backlog.py --check-sync`).
 4. **Testing / QA Gate**: Khi viết hoặc chạy test case mà gặp mục đang gắn `(OI-NN)`, QA/AI Testing Agent bắt buộc đánh dấu `NEEDS_CLARIFICATION (OI-NN)` — **tuyệt đối không tự đoán kết quả kỳ vọng**.
 
 ---

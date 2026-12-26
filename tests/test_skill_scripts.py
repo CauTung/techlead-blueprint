@@ -15,6 +15,7 @@ import unittest
 SKILL_ROOT = pathlib.Path(__file__).resolve().parent.parent
 VERIFY_BACKLOG = SKILL_ROOT / "scripts" / "verify_backlog.py"
 BOOTSTRAP_HORIZON = SKILL_ROOT / "scripts" / "bootstrap_horizon_dx.py"
+BOOTSTRAP_LOCAL_BP = SKILL_ROOT / "scripts" / "bootstrap_local_blueprint.py"
 FIXTURES = SKILL_ROOT / "tests" / "fixtures"
 
 
@@ -23,10 +24,14 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
         skill_sz = (SKILL_ROOT / "SKILL.md").stat().st_size
         self.assertLess(skill_sz, 20000, f"SKILL.md too large ({skill_sz} bytes)")
         template_files = [p for p in (SKILL_ROOT / "templates").rglob("*") if p.is_file()]
-        self.assertEqual(len(template_files), 42, f"Expected 42 template files, found {len(template_files)}")
+        self.assertEqual(len(template_files), 45, f"Expected 45 template files, found {len(template_files)}")
         self.assertTrue((SKILL_ROOT / "templates/05_execution/template_task_lite.md").is_file())
         self.assertTrue((SKILL_ROOT / "templates/05_execution/template_qa_subtask.md").is_file())
         self.assertTrue((SKILL_ROOT / "templates/04_review/template_partner_blueprint_audit.md").is_file())
+        self.assertTrue((SKILL_ROOT / "templates/04_review/template_scope_conflicts.md").is_file())
+        self.assertTrue((SKILL_ROOT / "templates/05_execution/template_tracker_scope_map.md").is_file())
+        self.assertTrue((SKILL_ROOT / "templates/05_execution/template_partner_ticket_spec.md").is_file())
+        self.assertTrue(BOOTSTRAP_LOCAL_BP.is_file())
         self.assertTrue((SKILL_ROOT / "adapters/shopify/HORIZON_GOTCHAS.md").is_file())
         cfg_path = SKILL_ROOT / "templates/01_core/template_project_config.json"
         self.assertTrue(cfg_path.is_file())
@@ -61,6 +66,9 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
             "../02_wbs.md",
             "../architecture/",
             "./ID-slug.md",
+            "specs/",
+            "../../VENDOR-DELTA.md",
+            "../../architecture/",
         )
         broken = []
         for f in md_files:
@@ -1097,7 +1105,7 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
         skill_txt = skill_path.read_text(encoding="utf-8")
         self.assertLessEqual(len(skill_txt.splitlines()), 120, "SKILL.md exceeded 120 lines")
         self.assertLess(skill_path.stat().st_size, 20000, "SKILL.md exceeded 20KB")
-        for needle in ("cold-start", "githooks", "Isolated Companion Docs Workspace", "--out", "100% UAT/Handover"):
+        for needle in ("cold-start", "githooks", "In-Repo Local Blueprint Workspace", "--out", "100% UAT/Handover"):
             self.assertIn(needle, skill_txt)
 
         hg_txt = (SKILL_ROOT / "adapters/shopify/HORIZON_GOTCHAS.md").read_text(encoding="utf-8")
@@ -1115,7 +1123,7 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
         for needle in (
             "Cold-Start Subagent Enforcement",
             ".husky/",
-            "Isolated Companion Docs Workspace",
+            "In-Repo Local Blueprint Workspace",
             ".git/info/exclude",
             "Canonical BID",
             "100%",
@@ -1140,6 +1148,205 @@ class TestTechleadBlueprintSkill(unittest.TestCase):
             low = txt.lower()
             for banned in ("wgtcore", "wgentech", "30 seconds", "3ssm", "overdose", "jennyktran", "jenyktran"):
                 self.assertNotIn(banned, low, f"Confidentiality leak '{banned}' in {name}")
+
+    def test_21_v212_partner_map_in_repo_local_blueprint_and_neutrality(self):
+        # 1. Strict neutrality check: zero project/agency leaks anywhere, and zero vendor/stack lock-in in neutral templates/scaffolder
+        neutral_core_files = [
+            BOOTSTRAP_LOCAL_BP,
+            VERIFY_BACKLOG,
+            SKILL_ROOT / "templates/04_review/template_scope_conflicts.md",
+            SKILL_ROOT / "templates/05_execution/template_tracker_scope_map.md",
+            SKILL_ROOT / "templates/05_execution/template_partner_ticket_spec.md",
+            SKILL_ROOT / "templates/04_review/template_open_items.md",
+            SKILL_ROOT / "templates/04_review/template_access_checklist.md",
+            SKILL_ROOT / "templates/03_components/template_data_migration.md",
+            SKILL_ROOT / "rules/05_frontend_ux_state_rules.md",
+            SKILL_ROOT / "rules/06_security_compliance_rules.md",
+            SKILL_ROOT / "rules/07_field_execution_discrepancy_rules.md",
+        ]
+        banned_project_tokens = (
+            "wgtcore",
+            "wgentech",
+            "30 seconds",
+            "3ssm",
+            "overdose",
+            "jennyktran",
+            "jenyktran",
+            "divine",
+            "boomgate",
+            "swym",
+            "bucks",
+        )
+        for p in neutral_core_files + [
+            SKILL_ROOT / "adapters/shopify/SHOPIFY_PLAYBOOK.md",
+            SKILL_ROOT / "adapters/shopify/HORIZON_GOTCHAS.md",
+            SKILL_ROOT / "CHANGELOG.md",
+        ]:
+            low = p.read_text(encoding="utf-8").lower()
+            for tok in banned_project_tokens:
+                self.assertNotIn(tok, low, f"Project/agency leak '{tok}' found in {p.relative_to(SKILL_ROOT)}")
+
+        # Ensure the 3 new Partner Mode templates & local blueprint scaffolder stay 100% stack- and tracker-neutral
+        for p in (
+            BOOTSTRAP_LOCAL_BP,
+            SKILL_ROOT / "templates/04_review/template_scope_conflicts.md",
+            SKILL_ROOT / "templates/05_execution/template_tracker_scope_map.md",
+            SKILL_ROOT / "templates/05_execution/template_partner_ticket_spec.md",
+        ):
+            low = p.read_text(encoding="utf-8").lower()
+            for stack_tok in ("myshopify", "liquid", "horizon", "metafield", "metaobject", "clickup", "teamwork", "jira"):
+                self.assertNotIn(stack_tok, low, f"Stack/tracker coupling '{stack_tok}' leaked into neutral {p.name}")
+
+        # 2. bootstrap_local_blueprint.py scaffolds directly inside root project (tasks/_blueprint/) with 0 git leak & 0 .gitignore edit
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = pathlib.Path(tmp) / "partner-app"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.email", "dev@example.com"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.name", "Dev"], cwd=repo, check=True)
+            orig_gitignore = "node_modules/\n"
+            (repo / ".gitignore").write_text(orig_gitignore, encoding="utf-8")
+            (repo / "docs").mkdir()
+            (repo / "docs/EXISTING.md").write_text("# Partner Tracked Doc\n", encoding="utf-8")
+            subprocess.run(["git", "add", ".gitignore", "docs/EXISTING.md"], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
+
+            # Fail-closed check: attempting to exclude an already git-tracked folder (docs/) must be rejected
+            bad_scaf = subprocess.run(
+                ["python3", str(BOOTSTRAP_LOCAL_BP), "--repo", str(repo), "--blueprint-dir", "docs"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(bad_scaf.returncode, 0)
+            self.assertIn("already contains git-tracked files", bad_scaf.stderr)
+
+            # Standard in-repo scaffold (tasks/_blueprint/) inside the single project root
+            scaf = subprocess.run(
+                [
+                    "python3",
+                    str(BOOTSTRAP_LOCAL_BP),
+                    "--repo",
+                    str(repo),
+                    "--brand",
+                    "Acme Portal",
+                    "--platform",
+                    "custom-fullstack",
+                    "--prefix",
+                    "acm",
+                    "--dev-budget",
+                    "120",
+                    "--dev-cap-pct",
+                    "80",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(scaf.returncode, 0, scaf.stdout + scaf.stderr)
+            bp_dir = repo / "tasks/_blueprint"
+            self.assertTrue(bp_dir.is_dir())
+            self.assertFalse(bp_dir.is_symlink(), "In-repo blueprint should be a real directory, not a symlink")
+            self.assertEqual((repo / ".gitignore").read_text(encoding="utf-8"), orig_gitignore)
+            excl = (repo / ".git/info/exclude").read_text(encoding="utf-8")
+            self.assertIn("tasks/", excl)
+
+            # Git status inside repo root must stay 100% clean (0 untracked files leaked)
+            git_st = subprocess.run(
+                ["git", "-C", str(repo), "status", "--porcelain"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(git_st.stdout.strip(), "", f"Local blueprint leaked into git status: {git_st.stdout}")
+
+            # Freshly scaffolded in-repo blueprint passes verify_backlog.py --partner-map --check-all
+            pm_ok = subprocess.run(
+                [
+                    "python3",
+                    str(VERIFY_BACKLOG),
+                    "--partner-map",
+                    str(bp_dir / "tasks/tracker_scope_map.md"),
+                    "--repo-root",
+                    str(repo),
+                    "--profile",
+                    "A",
+                    "--check-all",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(pm_ok.returncode, 0, pm_ok.stdout + pm_ok.stderr)
+            self.assertIn("2 OI-NN item(s), 1 CF-* conflict(s) verified", pm_ok.stdout)
+            self.assertIn("PARTNER SCOPE MAP VERIFICATION PASSED", pm_ok.stdout)
+
+            # 3. Negative checks in Partner Mode: >80% build cap, <100% UAT bucket, READY on open OI-P01/CF-01, stale Spoke OI, bad project.json
+            (bp_dir / "project.json").write_text(
+                json.dumps({"brand": "Acme", "canonicalBid": {"totalHours": 120}}),
+                encoding="utf-8",
+            )
+            (bp_dir / "tracking/open_items.md").write_text(
+                "## 1. Blocking — WITH PARTNER\n| ID | Item | Status |\n|---|---|---|\n| `OI-P01` | Hook ID | `WITH PARTNER` |\n"
+                "## 2. Decided\n| ID | Decision | Date |\n|---|---|---|\n| `OI-C01` | Logo | `DECIDED` |\n",
+                encoding="utf-8",
+            )
+            (bp_dir / "architecture/domains/01_core.md").write_text(
+                "Provisional: waiting on client logo (OI-C01).\n",
+                encoding="utf-8",
+            )
+            (bp_dir / "tasks/tracker_scope_map.md").write_text(
+                "| Tracker ID | Title | Ownership | Canonical BID (`d/t`) | Current Tracker (`d/t`) | Post-Baseline Rec. (`d/t`) | Readiness | Spec / Flags |\n"
+                "| --- | --- | --- | :---: | :---: | :---: | --- | --- |\n"
+                "| `T-101` | Core Feature | **Delivery** | `10 / 2` | `12 / 2` | `9.5 / 2` | `READY` | [T-101](specs/T-101-sample.md), `OI-P01`, `CF-01` |\n"
+                "| `T-901` | Customer UAT | **Delivery** | `7 / 3` | `7 / 3` | `5 / 3` | `DRAFT` | Fixed |\n",
+                encoding="utf-8",
+            )
+            pm_bad = subprocess.run(
+                [
+                    "python3",
+                    str(VERIFY_BACKLOG),
+                    "--partner-map",
+                    str(bp_dir / "tasks/tracker_scope_map.md"),
+                    "--repo-root",
+                    str(repo),
+                    "--profile",
+                    "A",
+                    "--max-cap-pct",
+                    "80",
+                    "--check-all",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(pm_bad.returncode, 0)
+            bad_out = pm_bad.stdout + pm_bad.stderr
+            self.assertIn("project.json schema drift", bad_out)
+            self.assertIn("T-101: Post-Baseline Rec. dev 9.5h / 10h = 95.0% exceeds build cap 80%", bad_out)
+            self.assertIn("T-901: Fixed UAT/Handover bucket (5/3) must stay at 100% of Canonical BID (7/3)", bad_out)
+            self.assertIn("T-101: marked READY in tracker_scope_map.md while referencing open OI-P01 (WITH PARTNER)", bad_out)
+            self.assertIn("Partner spec T-101-sample.md: Readiness DRAFT references OI-C01 which is already DECIDED", bad_out)
+            self.assertIn("OI sync mismatch: OI-C01 is DECIDED in open_items.md but still marked pending/provisional in 01_core.md:1", bad_out)
+
+        # 4. Standard backlog mode: [non-ui] Scope row allows FE=0h for metadata/analytics tasks
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = pathlib.Path(tmp) / "docs"
+            (docs / "tasks").mkdir(parents=True)
+            (docs / "tasks/backlog.md").write_text(
+                "| Task ID | Title | Effort (`BE / FE`) | File |\n|---|---|---|---|\n"
+                "| **`T-17`** | Telemetry & Cutover | `4h / 0h` | [T-17](./T-17-ops.md) |\n",
+                encoding="utf-8",
+            )
+            (docs / "tasks/T-17-ops.md").write_text(
+                "# T-17 · Ops\n**Readiness:** READY\n**Effort:** BE `4h`, FE `0h`\n"
+                "| Action | Path | Purpose |\n|---|---|---|\n"
+                "| Create | `assets/telemetry.js` | [non-ui] Event schema emitter |\n"
+                "## Acceptance criteria\n- T-17-AC1: ok\n## Verification\n- V-01/V-02\n",
+                encoding="utf-8",
+            )
+            res_non_ui = subprocess.run(
+                ["python3", str(VERIFY_BACKLOG), "--backlog", str(docs / "tasks/backlog.md"), "--profile", "B"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_non_ui.returncode, 0, res_non_ui.stdout + res_non_ui.stderr)
 
 
 if __name__ == "__main__":

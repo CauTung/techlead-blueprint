@@ -67,10 +67,11 @@ Mọi màn hình và Component chứa dữ liệu bất đồng bộ bắt buộ
 
 ## 5. QUY CHUẨN ĐÁP ỨNG THIẾT BỊ (RESPONSIVE & TOUCH TARGETS)
 
-* **Mobile First Breakpoints**:
+* **Mobile First Breakpoints & Kiểm Chứng 3 Mốc Viewport (`V-02`)**:
   * Mobile: $375\text{px} - 767\text{px}$ (Thao tác bằng một tay, menu bottom bar).
-  * Tablet: $768\text{px} - 1023\text{px}$ (Grid 2 cột).
-  * Desktop: $\ge 1024\text{px} - 1280\text{px}$ (Sidebar cố định, bảng dữ liệu đầy đủ).
+  * Tablet: $768\text{px} - 1023\text{px}$ (Grid 2 cột, điểm chuyển tiếp Drawer/Header/Filter dễ vỡ nhất).
+  * Desktop: $\ge 1024\text{px} - 1440\text{px}$ (Sidebar cố định, bảng dữ liệu đầy đủ).
+  * Mọi màn hình có Navigation/Drawer, Modal, Multi-Column Grid hoặc Filter Bar bắt buộc verify trực quan ở đủ **3 mốc `375px`, `768px` và `1440px`** (không bỏ trống khoảng trung gian Tablet).
 * **Kích thước vùng chạm cảm ứng & Chống Auto-Zoom trên Mobile**:
   * Mọi nút bấm, icon action, checkbox, radio trên màn hình cảm ứng bắt buộc có vùng chạm tối thiểu **$44\text{px} \times 44\text{px}$** (Apple HIG / Material Design) để tránh bấm nhầm.
   * Mọi ô nhập liệu (`<input>`, `<textarea>`, `<select>`) trên viewport Mobile ($\le 767\text{px}$) bắt buộc đặt **`font-size >= 16px`** (hoặc kỹ thuật tương đương ngăn trình duyệt phóng to) để tránh iOS Safari tự động auto-zoom làm vỡ bố cục Drawer/Modal.
@@ -113,4 +114,7 @@ Mọi màn hình và Component chứa dữ liệu bất đồng bộ bắt buộ
 ### 6.4. Tối Ưu Tải Tài Nguyên & Core Web Vitals (Performance & Asset Hygiene)
 * **Chống CLS (Cumulative Layout Shift = 0)**: 100% thẻ `<img>` trong template phải được gán thuộc tính `width`, `height`, hoặc dùng `aspect-ratio` để trình duyệt giữ chỗ trước khi ảnh tải xong.
 * **Tối ưu LCP (Largest Contentful Paint)**: Ảnh Hero Banner trang chủ hoặc ảnh chính đầu tiên của trang chi tiết phải có `loading="eager"` và `fetchpriority="high"`. Ảnh below-the-fold bắt buộc `loading="lazy"`.
-* **Vệ sinh JavaScript**: Không cài đặt thư viện cồng kềnh; ưu tiên Vanilla JS (ES6+), Web Components chuẩn W3C (`customElements.define`), hoặc micro-library siêu nhẹ ($< 15\text{KB}$).
+* **Vệ sinh JavaScript & Tái Đồng Bộ DOM Sau AJAX (`Dynamic DOM Re-hydration & Overlay Z-Index`)**:
+  - Không cài đặt thư viện cồng kềnh; ưu tiên Vanilla JS (ES6+), Web Components chuẩn W3C (`customElements.define`), hoặc micro-library siêu nhẹ ($< 15\text{KB}$).
+  - Mọi luồng cập nhật giao diện từng phần không tải lại trang (AJAX filter/sort, predictive search dropdown, infinite load-more, DOM morphing) bắt buộc phát sự kiện hoặc gọi hook tái định dạng (tiền tệ/ngôn ngữ/badge) trên các node mới chèn vào DOM.
+  - Mọi Custom Modal / Drawer trọng yếu bắt buộc định nghĩa rõ hợp đồng tầng nổi (`top-layer <dialog>` hoặc thang `z-index` thống nhất) để không bị tooltip/floating widget của bên thứ ba đè lên nút đóng hay ô nhập liệu.

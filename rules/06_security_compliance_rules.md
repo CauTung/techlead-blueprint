@@ -50,6 +50,9 @@ Tài liệu này định nghĩa các quy tắc phòng thủ chiều sâu (Defens
      - **Cách 1 — PII Anonymization tại chỗ (Khuyến nghị Web Monolith):** Xóa/ghi đè các cột PII định danh trong bảng `users` và cột snapshot PII trên bảng giao dịch (`email = 'deleted_<id>@anonymized.invalid'`, `phone = NULL`, `full_name = 'REDACTED'`, `address_line = 'REDACTED'`, xóa `blind_index`), thu hồi toàn bộ token/session, đánh dấu `deleted_at = NOW()`, nhưng **giữ nguyên** `id`, `total_amount`, `tax`, `currency`, `items`, `created_at` để báo cáo tài chính/kế toán không sai lệch.
      - **Cách 2 — Tách bảng `user_pii` hoặc Crypto-shredding:** Lưu PII vào bảng/kho riêng mã hóa bằng khóa theo user (DEK); khi xóa tài khoản chỉ xóa bản ghi `user_pii` hoặc hủy DEK, mọi bảng giao dịch & `audit_logs` chỉ tham chiếu `actor_id` vô danh.
      - **Với `audit_logs`:** Không lưu raw PII có thể nhận diện lại người dùng đã xóa; chỉ giữ `actor_id` + diff trường nghiệp vụ/trạng thái (hoặc mask PII trước khi ghi log).
+4. **Cổng Đồng Thuận Quyền Riêng Tư (`Privacy Consent Gate & Official Consent API`)**:
+   * Tại các khu vực pháp lý yêu cầu đồng thuận cookie/tracking (vd GDPR UK/EU, CCPA/CPRA): trạng thái mặc định trước khi người dùng tương tác bắt buộc là **`denied`** cho nhóm analytics/marketing (không thả cookie hoặc bắn pixel theo dõi trước khi có tín hiệu chấp thuận).
+   * Bắt buộc đọc và lắng nghe tín hiệu qua **API quản trị đồng thuận chính thức của nền tảng / CMP**; nghiêm cấm cạo sự kiện click nút trên DOM của banner hoặc tự chế bộ đệm `localStorage` phát lại trạng thái cũ không qua API chuẩn.
 
 ---
 

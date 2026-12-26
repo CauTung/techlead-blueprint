@@ -11,7 +11,7 @@
 - [references/catalog.md](./references/catalog.md): Complete index of all rules, templates, examples, adapters, and scripts.
 - [references/reasoning_slicing_rollout.md](./references/reasoning_slicing_rollout.md): Core methodology (Mechanism-First Trace, Ripple Analysis, Epistemic Tagging, ET Anchor, Vertical Slicing, Rollout).
 - `rules/` (`01`..`13`): Platform-neutral technical rulebooks. Explicitly mark `Profile A` / `Profile B` / `Profile C` applicability where relevant.
-- `templates/` (`01_core`..`05_execution`): **42 files** (39 templates + 3 Hub profile modules). Keep 100% platform-neutral — never hardcode vendor-specific SaaS schemas, client domains, or static credentials.
+- `templates/` (`01_core`..`05_execution`): **45 files** (42 templates + 3 Hub profile modules). Keep 100% platform-neutral — never hardcode vendor-specific SaaS schemas, client domains, or static credentials.
 - `adapters/shopify/`: Platform-specific playbooks, gotchas, API/extensibility limits, and config presets for Shopify / Horizon. Keep vendor-specific knowledge isolated under `adapters/`.
 - `examples/`: Reference SQL/Lua/RFC 7807 code samples and sanitized domain/config samples.
 - `scripts/`: Standalone CLI tools written in **Python 3.10+ stdlib** and **Node.js 18+ built-ins** (Playwright / Headless Chrome are optional runtime extras for live-site JS probing and PDF export).
@@ -44,7 +44,7 @@ python3 -m py_compile scripts/*.py
 node --check scripts/build_blueprint_pdf.mjs
 ```
 
-All 16+ tests in [tests/test_skill_scripts.py](./tests/test_skill_scripts.py) must pass with zero failures or skipped assertions.
+All 21+ tests in [tests/test_skill_scripts.py](./tests/test_skill_scripts.py) must pass with zero failures or skipped assertions.
 
 ---
 

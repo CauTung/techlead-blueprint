@@ -11,7 +11,9 @@
 
 *Cập nhật lần cuối: `YYYY-MM-DD`*
 
-**Trạng thái**: `RECEIVED` (đã nhận đủ) · `PARTIAL` (thiếu quyền/môi trường) · `NOT_RECEIVED` (chưa có).
+**Trạng thái**: `RECEIVED` (đã nhận đủ & đã tự kiểm chứng quyền đọc thực tế) · `PARTIAL` (đã có tài khoản nhưng bị ẩn quyền xem cấu hình cốt lõi như gói dịch vụ/billing tier, định tuyến vùng/domain, telemetry/events hoặc CI secrets) · `NOT_RECEIVED` (chưa có).
+
+> **Kiểm chứng Quyền Hạn Thực Tế Ngay Pha 0 (`No Blind RECEIVED`):** Cấm đánh dấu `RECEIVED` chỉ vì đã nhận email mời vào hệ thống. Bắt buộc đăng nhập kiểm tra thực tế quyền đọc trên các mục cấu hình quyết định kiến trúc (hạng gói dịch vụ/quota, đa vùng/tiền tệ, sự kiện tracking, webhook/CI hooks); nếu bị khóa quyền xem, hạ ngay xuống `PARTIAL` và mở `OI-*` trước khi chốt thiết kế.
 
 ## 1. Hạ tầng Cloud & Hosting
 
